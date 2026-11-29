@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<!-- PRESERVATION RULE: Never delete or replace content. Append or annotate only. -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toyoder RAV4 V6 Limited - Premium 3D Simulator</title>
+    <meta name="description" content="An interactive high-performance 3D simulator of the 2012 Toyota RAV4 V6 Limited. Custom paint tuning, arcade physics drift mode, and dynamic day-night cycle.">
+    
+    <!-- Premium Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+    <style>
+        /* ─── Global Design Tokens ─────────────────────────────────────────── */
+        :root {
+            --bg-dark: #0a0a12;
+            --glass-bg: rgba(10, 10, 18, 0.65);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --accent-cyan: #00ffcc;
+            --accent-orange: #ff5500;
+            --accent-pink: #ff007f;
+            --font-main: 'Outfit', sans-serif;
+            --font-hud: 'Share Tech Mono', monospace;
+            --shadow-glow: 0 8px 32px 0 rgba(0, 255, 204, 0.15);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        body {
+            overflow: hidden;
+            background: var(--bg-dark);
+            font-family: var(--font-main);
+            color: #ffffff;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* ─── Glassmorphism Utilities ─────────────────────────────────────── */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        /* ─── Landing Menu ─────────────────────────────────────────────────── */
+        #menu {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 40px;
+            text-align: center;
+            min-width: 320px;
+            z-index: 100;
+        }
+
+        #menu h1 {
+            font-size: 32px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            margin-bottom: 30px;
+            background: linear-gradient(135deg, #ffffff, var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 4px 10px rgba(0, 255, 204, 0.15);
+        }
+
+        .menu-btn {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            margin: 12px 0;
+            background: linear-gradient(135deg, #1b1b3a, #111124);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .menu-btn:hover {
+            border-color: var(--accent-cyan);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .menu-btn:active {
+            transform: translateY(0);
+        }
+
+        /* ─── HUD Drive Interface ─────────────────────────────────────────── */
+        #hudPanel {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 600px;
+            padding: 18px 24px;
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .hud-group {
+            text-align: center;
+        }
+
+        .hud-label {
+            font-size: 11px;
+            letter-spacing: 1.5px;
+            color: rgba(255, 255, 255, 0.45);
+            text-transform: uppercase;
+            margin-bottom: 2px;
+        }
+
+        .hud-value {
+            font-family: var(--font-hud);
+            font-size: 38px;
+            font-weight: 800;
+            color: #ffffff;
+            text-shadow: 0 0 8px rgba(255, 255, 255, 0.2);
+        }
+
+        .hud-value span {
+            font-size: 16px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-left: 2px;
+        }
+
+        /* Tachometer Gauge */
+        .tacho-container {
+            width: 160px;
+            height: 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.05);
+            margin-top: 8px;
+        }
+
+        .tacho-bar {
+            width: 0%;
+            height: 100%;
+            background: var(--accent-cyan);
+            box-shadow: 0 0 10px var(--accent-cyan);
+            transition: width 0.05s ease-out;
+        }
+
+        /* ─── Garage Tuning Sidebar ────────────────────────────────────────── */
+        #customPanel {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            width: 320px;
+            padding: 24px;
+            display: none;
+            z-index: 10;
+        }
+
+        #customPanel h2 {
+            font-size: 18px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 10px;
+            color: var(--accent-cyan);
+        }
+
+        .control-row {
+            margin-bottom: 18px;
+        }
+
+        .control-row label {
+            display: block;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.65);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .slider-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--accent-cyan);
+            cursor: pointer;
+            box-shadow: 0 0 6px var(--accent-cyan);
+        }
+
+        .checkbox-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .checkbox-row input {
+            margin-right: 10px;
+            accent-color: var(--accent-cyan);
+            cursor: pointer;
+        }
+
+        .custom-btn {
+            display: inline-block;
+            width: 100%;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #ffffff;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            text-align: center;
+            transition: all 0.2s ease;
+            margin-bottom: 8px;
+        }
+
+        .custom-btn:hover {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 255, 204, 0.05);
+        }
+
+        .door-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 6px;
+        }
+
+        .door-grid .custom-btn {
+            margin-bottom: 0;
+        }
+
+        .glow-swatch {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            margin-right: 6px;
+            border-radius: 50%;
+            vertical-align: -1px;
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            transition: background 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .custom-btn:disabled {
+            opacity: 0.4;
+            cursor: default;
+        }
+
+        .custom-btn[aria-pressed="true"] {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 255, 204, 0.14);
+            color: var(--accent-cyan);
+        }
+
+        /* ─── Top Left Info Badges ────────────────────────────────────────── */
+        #info {
+            position: absolute;
+            top: 30px;
+            left: 30px;
+            padding: 18px 22px;
+            display: none;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        #info h2 {
+            font-size: 16px;
+            font-weight: 800;
+            margin-bottom: 4px;
+        }
+
+        #info p {
+            font-size: 12px;
+            color: var(--accent-cyan);
+            font-weight: 600;
+        }
+
+        /* ─── Active badges during Drive Mode ─────────────────────────────── */
+        #viewCabinPanel {
+            position: absolute;
+            top: 30px;
+            left: 30px;
+            display: none;
+            gap: 10px;
+            z-index: 10;
+        }
+
+        .status-badge {
+            padding: 8px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        /* ─── Drift Point Popups ─────────────────────────────────────────── */
+        #comboVal {
+            position: absolute;
+            top: 15vh;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: var(--font-hud);
+            font-size: 32px;
+            font-weight: 800;
+            color: #ffffff;
+            text-shadow: 0 0 10px rgba(0, 255, 204, 0.6);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s ease-in-out;
+            z-index: 10;
+            text-align: center;
+        }
+
+        .drift-txt {
+            color: var(--accent-cyan);
+        }
+
+        .mult-txt {
+            color: var(--accent-pink);
+            font-size: 38px;
+        }
+
+        /* ─── Drive Mode Helpers ─────────────────────────────────────────── */
+        #controls {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 10px 20px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .near-miss-popup {
+            position: fixed;
+            top: 25%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: var(--font-main);
+            font-size: 26px;
+            font-weight: 800;
+            color: #ffcc00;
+            text-shadow: 0 0 12px rgba(255, 204, 0, 0.8);
+            z-index: 999;
+            pointer-events: none;
+            animation: floatUp 1.0s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+        }
+
+        /* ─── CSS Animations ─────────────────────────────────────────────── */
+        @keyframes floatUp {
+            0% { transform: translate(-50%, 0) scale(0.6); opacity: 0; }
+            20% { transform: translate(-50%, -20px) scale(1.1); opacity: 1; }
+            100% { transform: translate(-50%, -80px) scale(0.9); opacity: 0; }
+        }
+
+        .pulse {
+            animation: pulseAnim 0.3s ease-in-out alternate infinite;
+        }
+
+        @keyframes pulseAnim {
+            0% { transform: translate(-50%, -2px) scale(1); }
+            100% { transform: translate(-50%, 2px) scale(1.03); }
+        }
+
+        /* ─── Settings & Pause Overlays ───────────────────────────────────── */
+        .overlay-panel {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 32px 36px;
+            min-width: 340px;
+            max-width: 92vw;
+            max-height: 88vh;
+            overflow-y: auto;
+            z-index: 1100;
+            display: none;
+        }
+
+        .overlay-panel h1 {
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            margin-bottom: 20px;
+            text-align: center;
+            background: linear-gradient(135deg, #ffffff, var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        #pausePanel { z-index: 1050; text-align: center; }
+
+        #pauseBackdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 5, 12, 0.45);
+            z-index: 1040;
+            display: none;
+        }
+
+        .set-row {
+            display: grid;
+            grid-template-columns: minmax(0, 120px) minmax(0, 1fr);
+            align-items: center;
+            gap: 14px;
+            margin: 14px 0;
+        }
+
+        .set-label {
+            font-size: 11px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .seg {
+            display: flex;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .seg button {
+            flex: 1;
+            min-width: 0;
+            padding: 8px 6px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border-radius: 6px;
+            font-family: var(--font-main);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .seg button:hover { border-color: var(--accent-cyan); }
+
+        .seg button[aria-pressed="true"] {
+            background: rgba(0, 255, 204, 0.16);
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+
+        .set-range {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .set-range input { flex: 1; min-width: 0; accent-color: var(--accent-cyan); }
+
+        .set-range output {
+            font-family: var(--font-hud);
+            font-size: 13px;
+            color: var(--accent-cyan);
+            width: 42px;
+            text-align: right;
+        }
+
+        .set-check { accent-color: var(--accent-cyan); width: 18px; height: 18px; }
+
+        .set-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 22px;
+        }
+
+        .set-actions .menu-btn { margin: 0; }
+
+        #fpsMeter {
+            position: fixed;
+            top: 8px;
+            right: 10px;
+            font-family: var(--font-hud);
+            font-size: 12px;
+            color: var(--accent-cyan);
+            z-index: 2000;
+            pointer-events: none;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Left Information -->
+    <div id="info" class="glass-panel">
+        <h2>2012 Toyota RAV4 V6 Limited</h2>
+        <p id="paintName">Midnight Black Metallic</p>
+    </div>
+
+    <!-- Drive Mode Badges HUD -->
+    <div id="viewCabinPanel">
+        <div class="glass-panel status-badge" style="color: var(--accent-cyan);">⚡ CAM: <span id="camBadge">Chase</span></div>
+        <div class="glass-panel status-badge" style="color: #ffaa00;">🌅 VIBE: <span id="timeBadge">Sunny Day</span></div>
+        <div class="glass-panel status-badge" style="color: var(--accent-pink);">🔥 SCORE: <span id="scoreVal">0</span></div>
+    </div>
+
+    <!-- Live Performance Countdown for Time Trial -->
+    <div id="trialTimerPanel" class="glass-panel" style="position: absolute; top: 30px; left: 50%; transform: translateX(-50%); padding: 10px 24px; display: none; align-items: center; gap: 12px; z-index: 10;">
+        <div style="font-size: 11px; letter-spacing: 1.5px; color: rgba(255,255,255,0.5); text-transform: uppercase;">Time Remaining</div>
+        <div id="trialTimerVal" style="font-family: var(--font-hud); font-size: 32px; font-weight: 800; color: var(--accent-pink); text-shadow: 0 0 10px rgba(255, 0, 127, 0.4);">45.0s</div>
+    </div>
+
+    <!-- Driving Controls Prompt -->
+    <div id="controls" class="glass-panel">
+        Drag to rotate • Scroll to zoom • Right-click to pan
+    </div>
+
+    <!-- Main Navigation Menu -->
+    <div id="menu" class="glass-panel">
+        <h1>TOYODER RAV4</h1>
+        <button id="sceneBtn" class="menu-btn" aria-label="Enter View Mode">🔧 View Garage & Tuning</button>
+        <button id="driveBtn" class="menu-btn" aria-label="Enter Drive Mode">🛣️ Free Roam Highway</button>
+        <button id="timeTrialBtn" class="menu-btn" aria-label="Enter Time Trial" style="background: linear-gradient(135deg, #ff007f, #b30059); border-color: var(--accent-pink);">🏁 Traffic Time Trial</button>
+        <button id="menuSettingsBtn" class="menu-btn" aria-label="Open Settings">⚙️ Settings</button>
+    </div>
+
+    <!-- Live Performance Dashboard HUD -->
+    <div id="hudPanel" class="glass-panel">
+        <!-- Floating HUD Exit Button -->
+        <button id="hudExitBtn" class="glass-panel" style="position: absolute; top: -50px; right: 0; background: var(--glass-bg); border: 1px solid var(--glass-border); color: var(--accent-pink); padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 11px; font-weight: 600; font-family: var(--font-hud);">🚪 EXIT TO MENU</button>
+
+        <div class="hud-group">
+            <div class="hud-label">Gear</div>
+            <div id="gearVal" class="hud-value" style="color: var(--accent-pink);">D</div>
+        </div>
+        
+        <div class="hud-group" style="flex-grow: 1; padding: 0 32px; text-align: center;">
+            <div class="hud-label">Engine RPM</div>
+            <div class="tacho-container" style="margin: 4px auto 0;">
+                <div id="rpmBar" class="tacho-bar"></div>
+            </div>
+            <div class="hud-label" style="margin-top: 6px; font-size: 9px;">V6 Boost (Shift)</div>
+            <div class="tacho-container" style="height: 6px; margin: 2px auto 0;">
+                <div id="boostBar" class="tacho-bar" style="width: 100%; background: #ff8800;"></div>
+            </div>
+            <div style="font-size: 9px; color: rgba(255,255,255,0.45); margin-top: 6px; letter-spacing: 0.8px;">
+                WASD/ARROWS - DRIVE &bull; SPACE - DRIFT &bull; SHIFT - BOOST &bull; C - CAM &bull; R - RESET &bull; H - LIGHTS &bull; F - HAZARDS &bull; B - HORN
+            </div>
+        </div>
+
+        <div class="hud-group">
+            <div class="hud-label">Speed</div>
+            <div class="hud-value"><span id="speedValue">0</span><span>km/h</span></div>
+        </div>
+    </div>
+
+    <!-- Customization Tuning Panel -->
+    <div id="customPanel" class="glass-panel">
+        <h2>GARAGE TUNING</h2>
+        
+        <div class="control-row">
+            <label>Paint Finish</label>
+            <button id="paintBtn" class="custom-btn">🎨 Cycle Paint Finish</button>
+        </div>
+
+        <div class="control-row">
+            <label>Custom Rims Styling</label>
+            <button id="wheelStyleBtn" class="custom-btn">🛞 Wheel Style: Limited 6-Spoke</button>
+        </div>
+
+        <div class="control-row">
+            <label>Suspension Height</label>
+            <div class="slider-wrap">
+                <input id="suspensionSlider" type="range" min="-0.15" max="0.15" step="0.01" value="0.0" aria-label="Adjust Suspension Height">
+            </div>
+        </div>
+
+        <div class="control-row">
+            <label>Window Tint</label>
+            <div class="slider-wrap">
+                <input id="tintSlider" type="range" min="0.15" max="0.95" step="0.05" value="0.55" aria-label="Adjust Window Tint">
+            </div>
+        </div>
+
+        <div class="control-row">
+            <label>Neon Underglow System</label>
+            <div class="door-grid" role="group" aria-label="Underglow controls">
+                <button id="underglowBtn" class="custom-btn" aria-pressed="false">
+                    <span id="underglowSwatch" class="glow-swatch" aria-hidden="true"></span>
+                    <span id="underglowName">OFF</span>
+                </button>
+                <button id="underglowModeBtn" class="custom-btn" disabled>✨ Static</button>
+            </div>
+        </div>
+
+        <div class="control-row">
+            <label>Toggles</label>
+            <div class="checkbox-row">
+                <input id="checkTire" type="checkbox" checked>
+                <span style="font-size: 13px;">Signature Spare Tire Cover</span>
+            </div>
+            <div class="checkbox-row">
+                <input id="checkRack" type="checkbox" checked>
+                <span style="font-size: 13px;">Roof Rack Crossbars</span>
+            </div>
+        </div>
+
+        <div class="control-row" style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 12px; margin-bottom: 12px;">
+            <label>Cabin Interactions</label>
+            <div class="door-grid" role="group" aria-label="Door controls">
+                <button id="doorLBtn" class="custom-btn" aria-pressed="false">🚪 Front Left</button>
+                <button id="doorRBtn" class="custom-btn" aria-pressed="false">🚪 Front Right</button>
+                <button id="doorRLBtn" class="custom-btn" aria-pressed="false">🚪 Rear Left</button>
+                <button id="doorRRBtn" class="custom-btn" aria-pressed="false">🚪 Rear Right</button>
+                <button id="doorBBtn" class="custom-btn door-wide" aria-pressed="false">🧳 Back Door</button>
+                <button id="doorAllBtn" class="custom-btn door-wide">🔒 Close All</button>
+            </div>
+        </div>
+
+        <div class="control-row" style="margin-top: 15px;">
+            <button id="timeBtn" class="custom-btn" data-time="DAY" style="border-color: var(--accent-cyan);">🌅 Vibe: Sunny Day</button>
+            <button id="radioBtn" class="custom-btn" style="margin-bottom: 0;">📻 Radio: OFF</button>
+        </div>
+
+        <button id="garageExitBtn" class="custom-btn" style="background: rgba(255, 0, 127, 0.12); border-color: rgba(255, 0, 127, 0.35); color: #ff007f; margin-top: 15px; font-weight: 800;">🚪 Exit to Main Menu</button>
+    </div>
+
+    <!-- Time Trial Game Over Overlay -->
+    <div id="gameOverPanel" class="glass-panel" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 40px; text-align: center; min-width: 320px; z-index: 1000; display: none;">
+        <h2 style="color: var(--accent-pink); font-size: 26px; font-weight: 800; margin-bottom: 10px; font-family: var(--font-hud);">TIME OUT!</h2>
+        <p style="font-size: 14px; color: rgba(255,255,255,0.7); margin-bottom: 20px;">Your run has concluded.</p>
+        <div style="font-size: 11px; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 5px;">Final Score</div>
+        <div id="finalScoreVal" style="font-size: 36px; font-weight: 800; color: var(--accent-cyan); font-family: var(--font-hud); margin-bottom: 25px;">0</div>
+        <button id="retryTrialBtn" class="menu-btn" style="background: linear-gradient(135deg, #00ffcc, #00b38f); color: #000;">🔄 Play Again</button>
+        <button id="exitTrialBtn" class="menu-btn">🚪 Return to Menu</button>
+    </div>
+
+    <!-- Real-time drift combos visual notifications -->
+    <div id="comboVal"></div>
+
+    <!-- Pause Menu (Esc in Drive Mode) -->
+    <div id="pauseBackdrop"></div>
+    <div id="pausePanel" class="glass-panel overlay-panel" role="dialog" aria-label="Paused">
+        <h1>PAUSED</h1>
+        <button id="pauseResumeBtn" class="menu-btn" style="background: linear-gradient(135deg, #00ffcc, #00b38f); color: #000;">▶ Resume</button>
+        <button id="pauseRestartBtn" class="menu-btn">🔄 Restart Run</button>
+        <button id="pauseSettingsBtn" class="menu-btn">⚙️ Settings</button>
+        <button id="pauseExitBtn" class="menu-btn">🚪 Exit to Main Menu</button>
+    </div>
+
+    <!-- Settings Panel (Main Menu + Pause Menu) -->
+    <div id="settingsPanel" class="glass-panel overlay-panel" role="dialog" aria-label="Settings">
+        <h1>SETTINGS</h1>
+        <div class="set-row">
+            <span class="set-label">View Distance</span>
+            <div class="seg" id="setViewDistance"></div>
+        </div>
+        <div class="set-row">
+            <span class="set-label">Fog</span>
+            <div class="set-range">
+                <input id="setFog" type="range" min="0" max="100" step="5" aria-label="Fog amount">
+                <output id="setFogOut">30%</output>
+            </div>
+        </div>
+        <div class="set-row">
+            <span class="set-label">Scenery</span>
+            <div class="seg" id="setScenery"></div>
+        </div>
+        <div class="set-row">
+            <span class="set-label">Time of Day</span>
+            <div class="seg" id="setTime"></div>
+        </div>
+        <div class="set-row">
+            <span class="set-label">Render Scale</span>
+            <div class="set-range">
+                <input id="setRenderScale" type="range" min="50" max="100" step="5" aria-label="Render scale">
+                <output id="setRenderScaleOut">100%</output>
+            </div>
+        </div>
+        <div class="set-row">
+            <span class="set-label">Shadows</span>
+            <input id="setShadows" class="set-check" type="checkbox" aria-label="Shadows">
+        </div>
+        <div class="set-row">
+            <span class="set-label">Show FPS</span>
+            <input id="setFps" class="set-check" type="checkbox" aria-label="Show FPS">
+        </div>
+        <div class="set-actions">
+            <button id="setResetBtn" class="menu-btn">↺ Defaults</button>
+            <button id="setCloseBtn" class="menu-btn" style="background: linear-gradient(135deg, #00ffcc, #00b38f); color: #000;">✓ Done</button>
+        </div>
+    </div>
+
+    <div id="fpsMeter">-- FPS</div>
+
+    <!-- Core Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <!-- ES6 Main Entry script -->
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>

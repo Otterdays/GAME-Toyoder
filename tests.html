@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<!-- PRESERVATION RULE: Never delete or replace content. Append or annotate only. -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toyoder - Unit & Integration Test Suite</title>
+    
+    <!-- Premium Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    
+    <!-- Real Three.js and OrbitControls via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        :root {
+            --bg-dark: #07070e;
+            --glass-bg: rgba(15, 15, 27, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --accent-cyan: #00ffcc;
+            --accent-pink: #ff007f;
+            --accent-green: #39ff14;
+            --font-main: 'Outfit', sans-serif;
+            --font-code: 'Share Tech Mono', monospace;
+        }
+
+        body {
+            background: var(--bg-dark);
+            font-family: var(--font-main);
+            color: #ffffff;
+            min-height: 100vh;
+            padding: 30px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .layout-container {
+            display: flex;
+            gap: 25px;
+            max-width: 1200px;
+            width: 100%;
+            margin-bottom: 25px;
+        }
+
+        .left-column {
+            flex: 1.2;
+            min-width: 320px;
+        }
+
+        .right-column {
+            flex: 1;
+            min-width: 320px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(14px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4);
+            padding: 30px;
+            margin-bottom: 25px;
+            position: relative;
+        }
+
+        h1 {
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            margin-bottom: 10px;
+            text-align: center;
+            background: linear-gradient(135deg, #ffffff, var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            text-align: center;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-bottom: 30px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .stats-row {
+            display: flex;
+            justify-content: space-around;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 20px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.5);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+
+        .stat-val {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--accent-cyan);
+        }
+
+        .test-list {
+            margin-top: 15px;
+        }
+
+        .test-item {
+            padding: 12px 15px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.05);
+            background: rgba(255, 255, 255, 0.02);
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s ease;
+        }
+
+        .test-item:hover {
+            border-color: rgba(255, 255, 255, 0.12);
+            background: rgba(255, 255, 255, 0.04);
+        }
+
+        .test-info {
+            flex-grow: 1;
+            padding-right: 15px;
+        }
+
+        .test-name {
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 3px;
+        }
+
+        .test-desc {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.55);
+        }
+
+        .test-badge {
+            font-family: var(--font-code);
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-passed {
+            background: rgba(57, 255, 20, 0.12);
+            color: var(--accent-green);
+            border: 1px solid rgba(57, 255, 20, 0.3);
+        }
+
+        .badge-failed {
+            background: rgba(255, 0, 127, 0.12);
+            color: var(--accent-pink);
+            border: 1px solid rgba(255, 0, 127, 0.3);
+        }
+
+        .badge-running {
+            background: rgba(0, 255, 204, 0.12);
+            color: var(--accent-cyan);
+            border: 1px solid rgba(0, 255, 204, 0.3);
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-top: 15px;
+            font-size: 13px;
+            color: var(--accent-cyan);
+            text-decoration: none;
+            font-weight: 600;
+            border-bottom: 1px dashed var(--accent-cyan);
+            padding-bottom: 2px;
+            transition: all 0.25s ease;
+        }
+
+        .back-link:hover {
+            color: #ffffff;
+            border-color: #ffffff;
+        }
+
+        #logArea {
+            font-family: var(--font-code);
+            font-size: 11px;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 8px;
+            padding: 15px;
+            height: 180px;
+            overflow-y: auto;
+            color: rgba(255, 255, 255, 0.8);
+            line-height: 1.5;
+        }
+
+        #debuggerWidget {
+            background: #04040a;
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            height: 380px;
+            width: 100%;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4);
+        }
+
+        .debug-btn {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #ffffff;
+            border-radius: 6px;
+            padding: 8px 12px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .debug-btn:hover {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 255, 204, 0.05);
+        }
+
+        .debug-btn-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+
+        .debug-badge {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 6px;
+            padding: 5px 10px;
+            font-size: 10px;
+            font-family: var(--font-code);
+            z-index: 10;
+            color: var(--accent-cyan);
+            letter-spacing: 0.5px;
+        }
+
+        @media (max-width: 900px) {
+            .layout-container {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="layout-container">
+        
+        <!-- Left Column: Test Runner & Results -->
+        <div class="left-column">
+            <div class="glass-panel" style="margin-bottom: 0;">
+                <h1>TOYODER INTEGRATION SUITE</h1>
+                <div class="subtitle">Visual Debugger & Automated Tests</div>
+
+                <div class="stats-row">
+                    <div class="stat-card">
+                        <div class="stat-label">Total Tests</div>
+                        <div id="statTotal" class="stat-val">12</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Passed</div>
+                        <div id="statPassed" class="stat-val" style="color: var(--accent-green);">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Failures</div>
+                        <div id="statFailed" class="stat-val" style="color: var(--accent-pink);">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Pass Rate</div>
+                        <div id="statRate" class="stat-val">0%</div>
+                    </div>
+                </div>
+
+                <div id="testContainer" class="test-list">
+                    <!-- Tests will inject here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Live WebGL Preview & Diagnostics -->
+        <div class="right-column">
+            <!-- 3D Debugger Widget -->
+            <div id="debuggerWidget">
+                <div class="debug-badge">⚡ LIVE 3D VISUAL DEBUGGER</div>
+            </div>
+
+            <!-- Manual Controls for Visual Tester -->
+            <div class="glass-panel" style="padding: 20px; margin-top: 20px; margin-bottom: 20px;">
+                <div class="stat-label" style="margin-bottom: 10px;">Visual Sandbox Controls</div>
+                <div class="debug-btn-row">
+                    <button id="btnRed" class="debug-btn">🎨 Paint Red</button>
+                    <button id="btnSusp" class="debug-btn">🏗️ Lift Ride Height</button>
+                    <button id="btnTint" class="debug-btn">🕶️ Tint Glass</button>
+                    <button id="btnWheel" class="debug-btn">🛞 Swap Wheels</button>
+                    <button id="btnUnderglow" class="debug-btn">💡 Underglow Magenta</button>
+                    <button id="btnDoorL" class="debug-btn">🚪 Left Door</button>
+                    <button id="btnDoorB" class="debug-btn">🚪 Tailgate Swing</button>
+                </div>
+            </div>
+
+            <!-- Detailed Execution Log -->
+            <div class="glass-panel" style="padding: 20px; margin-bottom: 0; flex-grow: 1; display: flex; flex-direction: column;">
+                <div class="stat-label" style="margin-bottom: 10px;">Console Diagnostics Log</div>
+                <div id="logArea" style="flex-grow: 1;"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <a href="index.html" class="back-link">← Return to Toyota RAV4 Simulator</a>
+
+    <!-- Unit testing driver module -->
+    <script type="module">
+        import { stepPhysics, resetPhysics, carSpeed, driftActive, currentGear, currentRpm } from './js/physics.js';
+        import { scene, camera, renderer, orbitControls } from './js/engine.js';
+        import { buildCar, setPaint, setSuspension, setWindowTint, toggleAccessories, toggleLeftDoor, toggleRightDoor, toggleBackDoor, activeWheelStyle, activeUnderglowIndex, setWheelStyle, setUnderglow, animateDoors, closeAllDoors, toggleRearLeftDoor, toggleRearRightDoor, doorStateRL, doorStateRR, doorStateL, doorStateR, doorStateB, bodyGroup, wheelFL, wheelRL, updateCabinGauges, DRIVER_EYE } from './js/car.js';
+        import { spareTireCoverObj, roofRackObj } from './js/vehicle/rav4/body.js';
+        import { bodyPaint, glassMat, headlightMat } from './js/vehicle/rav4/materials.js';
+        import { doorPivotB, rearDoorPivotL, rearDoorPivotR } from './js/vehicle/rav4/doors.js';
+        import { halfWidth } from './js/vehicle/rav4/spec.js';
+        import { setUnderglowMode, activeUnderglowMode, mountUnderglow, getUnderglowKit, UNDERGLOW_COLORS as UG_COLORS, UNDERGLOW_MODES as UG_MODES, updateUnderglow } from './js/vehicle/customization/underglow/index.js';
+        import { buildRav4UnderglowLayout } from './js/vehicle/rav4/underglowLayout.js';
+        import { carGroup } from './js/vehicle/rav4/buildRav4.js';
+        
+        const logArea = document.getElementById('logArea');
+        const testContainer = document.getElementById('testContainer');
+
+        function assert(condition, message) {
+            const time = new Date().toLocaleTimeString();
+            const logLine = document.createElement('div');
+            if (condition) {
+                logLine.innerHTML = `[${time}] <span style="color: var(--accent-green);">[PASS]</span> ${message}`;
+            } else {
+                logLine.innerHTML = `[${time}] <span style="color: var(--accent-pink);">[FAIL]</span> ${message}`;
+                logArea.appendChild(logLine);
+                logArea.scrollTop = logArea.scrollHeight;
+                throw new Error(message);
+            }
+            logArea.appendChild(logLine);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+
+        // --- 1. Reparent the 3D WebGL Canvas ---
+        const container = document.getElementById('debuggerWidget');
+        renderer.domElement.style.position = 'absolute';
+        renderer.domElement.style.top = '0';
+        renderer.domElement.style.left = '0';
+        renderer.domElement.style.width = '100%';
+        renderer.domElement.style.height = '100%';
+        container.appendChild(renderer.domElement);
+
+        // Adjust renderer & camera size to fit the container
+        const rect = container.getBoundingClientRect();
+        renderer.setSize(rect.width, rect.height);
+        camera.aspect = rect.width / rect.height;
+        camera.updateProjectionMatrix();
+
+        // Position camera for visual debugger showcase
+        camera.position.set(5.5, 3.2, 5.5);
+        orbitControls.target.set(0, 1.0, 0);
+        orbitControls.update();
+
+        // Set static skybox in diagnostics
+        scene.background = new THREE.Color(0x0c0c16);
+        scene.fog = new THREE.FogExp2(0x0c0c16, 0.015);
+
+        // Build the vehicle
+        const car = buildCar();
+
+        // 3D Rendering loop inside unit test suite
+        function render() {
+            requestAnimationFrame(render);
+            animateDoors(0.016); // Simulate door swing animations
+            orbitControls.update();
+            renderer.render(scene, camera);
+        }
+        render();
+
+        // --- 2. Attach Sandbox Button Handlers ---
+        let currentWheelStyle = 0;
+        let isSuspLifted = false;
+        let isTinted = false;
+
+        document.getElementById('btnRed').addEventListener('click', () => {
+            setPaint(0xcc2200, 0.85, 0.2);
+            assert(bodyPaint.color.getHex() === 0xcc2200, "Paint dynamically set to Barcelona Red (0xcc2200).");
+        });
+
+        document.getElementById('btnSusp').addEventListener('click', () => {
+            isSuspLifted = !isSuspLifted;
+            const liftValue = isSuspLifted ? 0.12 : 0.0;
+            setSuspension(liftValue);
+            assert(bodyGroup.position.y === liftValue, `Suspension height set to ${liftValue}m.`);
+        });
+
+        document.getElementById('btnTint').addEventListener('click', () => {
+            isTinted = !isTinted;
+            const tintVal = isTinted ? 0.25 : 0.65;
+            setWindowTint(tintVal);
+            assert(glassMat.opacity === tintVal, `Glass opacity tint set to ${tintVal}.`);
+        });
+
+        document.getElementById('btnWheel').addEventListener('click', () => {
+            currentWheelStyle = (currentWheelStyle + 1) % 4;
+            setWheelStyle(currentWheelStyle);
+            assert(activeWheelStyle === currentWheelStyle, `Wheel design switched to Wheel Style #${currentWheelStyle}.`);
+        });
+
+        document.getElementById('btnUnderglow').addEventListener('click', () => {
+            setUnderglow(2); // Pink/Magenta Underglow
+            assert(activeUnderglowIndex === 2, "Underglow toggled to active index #2 (Magenta/Pink).");
+        });
+
+        document.getElementById('btnDoorL').addEventListener('click', () => {
+            toggleLeftDoor();
+        });
+
+        document.getElementById('btnDoorB').addEventListener('click', () => {
+            toggleBackDoor();
+        });
+
+        // --- 3. Definition of Suite Tests ---
+        const tests = [
+            {
+                id: 'accel_test',
+                name: 'Acceleration Dynamics Test',
+                desc: 'Verifies that holding throttle keys increases linear vehicle speed ratio.',
+                run: () => {
+                    resetPhysics();
+                    assert(carSpeed === 0, "Initial velocity should start at 0.");
+                    for(let i=0; i<5; i++) {
+                        stepPhysics({ throttle: 1 }, 1/60);
+                    }
+                    assert(carSpeed > 0, `Speed should be positive under acceleration. Found: ${carSpeed.toFixed(4)}`);
+                }
+            },
+            {
+                id: 'brake_test',
+                name: 'Reverse & Braking Test',
+                desc: 'Verifies that holding reverse keys slows the vehicle and reverses velocity.',
+                run: () => {
+                    resetPhysics();
+                    stepPhysics({ throttle: 1 }, 0.1);
+                    const speedBefore = carSpeed;
+                    stepPhysics({ brake: 1 }, 0.1);
+                    assert(carSpeed < speedBefore, "Braking should decay positive velocity.");
+                }
+            },
+            {
+                id: 'drag_test',
+                name: 'Natural Aerodynamic Drag Test',
+                desc: 'Verifies that releasing throttle inputs decays velocity due to natural drag.',
+                run: () => {
+                    resetPhysics();
+                    stepPhysics({ throttle: 1 }, 0.2);
+                    const peakSpeed = carSpeed;
+                    stepPhysics({}, 0.1);
+                    assert(carSpeed < peakSpeed, "Coasting with neutral keys should decay velocity.");
+                }
+            },
+            {
+                id: 'drift_logic_test',
+                name: 'Handbrake Slide Toggle Test',
+                desc: 'Verifies that spacebar handbrake inputs trigger drift sliding flags.',
+                run: () => {
+                    resetPhysics();
+                    for(let i=0; i<20; i++) {
+                        stepPhysics({ throttle: 1 }, 1/60);
+                    }
+                    stepPhysics({ throttle: 1, steer: 1, handbrake: true }, 1/60);
+                    assert(driftActive === true, "Drift flag should activate when steering hard with handbrake active.");
+                }
+            },
+            {
+                id: 'gear_box_test',
+                name: 'Simulated Automatic Gear Shifting',
+                desc: 'Verifies that simulated automatic gears shift dynamically on speed limits.',
+                run: () => {
+                    resetPhysics();
+                    assert(currentGear === 'P' || currentGear === 'D', "Starts in stationary drive gear.");
+                    for(let i=0; i<80; i++) {
+                        stepPhysics({ throttle: 1 }, 1/60);
+                    }
+                    assert(parseInt(currentGear) > 1, `Transmission should automatically shift gears up. Active Gear: ${currentGear}`);
+                    assert(currentRpm >= 1000 && currentRpm <= 6500, `RPM should stay within realistic boundaries. Found: ${currentRpm}`);
+                }
+            },
+            {
+                id: 'paint_custom_test',
+                name: 'Paint Customization & PBR Test',
+                desc: 'Validates color hex, metalness and roughness values update properly on the body material.',
+                run: () => {
+                    setPaint(0x1a3a6e, 0.9, 0.12);
+                    assert(bodyPaint.color.getHex() === 0x1a3a6e, "PBR color hex registered correctly.");
+                    assert(bodyPaint.metalness === 0.9, "PBR metalness set to metallic finish.");
+                    assert(bodyPaint.roughness === 0.12, "PBR roughness reflects smooth polish.");
+                }
+            },
+            {
+                id: 'suspension_test',
+                name: 'Suspension Ride Height Limits',
+                desc: 'Verifies that adjusting suspension updates the vertical height offset of the body group.',
+                run: () => {
+                    setSuspension(0.08);
+                    assert(bodyGroup.position.y === 0.08, "Suspension offset lifted correctly (+0.08m).");
+                    setSuspension(-0.12);
+                    assert(bodyGroup.position.y === -0.12, "Suspension offset slammed correctly (-0.12m).");
+                    setSuspension(0.0);
+                }
+            },
+            {
+                id: 'window_tint_test',
+                name: 'Window Tint Opacity Alphas',
+                desc: 'Asserts window glass opacity updates accurately to prevent clipping visual boundaries.',
+                run: () => {
+                    setWindowTint(0.35);
+                    assert(glassMat.opacity === 0.35, "Light window tint opacity set correctly.");
+                    setWindowTint(0.85, 0.85);
+                    assert(glassMat.opacity === 0.85, "Dark privacy tint opacity sets correctly.");
+                    setWindowTint(0.55);
+                }
+            },
+            {
+                id: 'accessories_test',
+                name: 'Accessories Toggle & Visibility Properties',
+                desc: 'Verifies spare tire cover and roof rack crossbars can toggle display flags.',
+                run: () => {
+                    toggleAccessories(false, false);
+                    assert(spareTireCoverObj.visible === false, "Spare tire cover hidden successfully.");
+                    assert(roofRackObj.visible === false, "Roof rack crossbars hidden successfully.");
+                    
+                    toggleAccessories(true, true);
+                    assert(spareTireCoverObj.visible === true, "Spare tire cover shown successfully.");
+                    assert(roofRackObj.visible === true, "Roof rack crossbars shown successfully.");
+                }
+            },
+            {
+                id: 'body_envelope_test',
+                name: 'XA30 Dimensional Envelope',
+                desc: 'Closed body matches 2012 RAV4 spec: length incl. spare 4.62 m (181.9 in), body width 1.815 m, height ~1.7-1.75 m with rails, wheelbase 2.66 m.',
+                run: () => {
+                    bodyGroup.updateMatrixWorld(true);
+                    const box = new THREE.Box3();
+                    bodyGroup.traverse((o) => {
+                        if (!o.isMesh) return;
+                        let p = o; let skip = false;
+                        while (p) {
+                            if (p.name === 'sideMirror' || p.name === 'cabinInterior') skip = true;
+                            p = p.parent;
+                        }
+                        if (!skip) box.expandByObject(o);
+                    });
+                    const size = box.getSize(new THREE.Vector3());
+                    assert(Math.abs(size.x - 4.62) < 0.05, `Length incl. spare: ${size.x.toFixed(3)} m`);
+                    assert(Math.abs(size.z - 1.815) < 0.02, `Body width (no mirrors, incl. arch lips/handles): ${size.z.toFixed(3)} m`);
+                    assert(box.max.y > 1.69 && box.max.y < 1.77, `Overall height: ${box.max.y.toFixed(3)} m`);
+                    const wb = wheelFL.position.x - wheelRL.position.x;
+                    assert(Math.abs(wb - 2.66) < 0.005, `Wheelbase: ${wb.toFixed(3)} m`);
+                }
+            },
+            {
+                id: 'shut_line_test',
+                name: 'Panel Shut Lines (Connections)',
+                desc: 'Adjacent closed panels meet with a 6-12 mm shut line: never overlapping, never a visible hole.',
+                run: () => {
+                    closeAllDoors();
+                    for (let i = 0; i < 80; i++) animateDoors(0.05);
+                    bodyGroup.updateMatrixWorld(true);
+                    const box = (parentName, meshName) => {
+                        const root = bodyGroup.getObjectByName(parentName);
+                        const m = root && root.getObjectByName(meshName);
+                        return m ? new THREE.Box3().setFromObject(m) : null;
+                    };
+                    const pairs = [
+                        ['fender_L', box('flank_L', 'fender_L'), 'front door', box('frontDoor_L', 'doorSkin')],
+                        ['front door', box('frontDoor_L', 'doorSkin'), 'rear door', box('rearDoor_L', 'doorSkin')],
+                        ['rear door', box('rearDoor_L', 'doorSkin'), 'quarter_L', box('flank_L', 'quarter_L')]
+                    ];
+                    for (const [a, ba, b, bb] of pairs) {
+                        assert(ba && bb, `${a} and ${b} exist as separate parts`);
+                        const gap = ba.min.x - bb.max.x;
+                        assert(gap > 0.005 && gap < 0.013, `${a} -> ${b} shut line: ${(gap * 1000).toFixed(1)} mm`);
+                    }
+                    const low = box('tailgate', 'tailgateSkin');
+                    const up = box('tailgate', 'tailgateBelt');
+                    const dz = Math.abs((low.max.z - low.min.z) - (up.max.z - up.min.z));
+                    assert(dz < 0.01, `Tailgate lower/upper edges aligned: ${(dz * 1000).toFixed(1)} mm`);
+                }
+            },
+            {
+                id: 'rear_door_test',
+                name: 'Rear Side Doors Swing Outward',
+                desc: 'Each rear door toggles independently and its trailing edge swings away from the body; Close All shuts every closure.',
+                run: () => {
+                    closeAllDoors();
+                    toggleRearLeftDoor();
+                    assert(doorStateRL.open && !doorStateRR.open, "Rear left opens independently of rear right.");
+                    toggleRearRightDoor();
+                    for (let i = 0; i < 60; i++) animateDoors(0.05);
+                    const trailL = new THREE.Vector3(-0.92, 0, 0).applyEuler(rearDoorPivotL.rotation);
+                    const trailR = new THREE.Vector3(-0.92, 0, 0).applyEuler(rearDoorPivotR.rotation);
+                    // Right-handed frame: vehicle left is -Z, right is +Z.
+                    assert(trailL.z < -0.6, `Rear left trailing edge swings outboard (-Z): dz=${trailL.z.toFixed(3)}`);
+                    assert(trailR.z > 0.6, `Rear right trailing edge swings outboard (+Z): dz=${trailR.z.toFixed(3)}`);
+                    closeAllDoors();
+                    for (let i = 0; i < 80; i++) animateDoors(0.05);
+                    assert(Math.abs(rearDoorPivotL.rotation.y) < 1e-3 && Math.abs(rearDoorPivotR.rotation.y) < 1e-3,
+                        "Close All returns rear doors flush.");
+                }
+            },
+            {
+                id: 'cabin_lhd_test',
+                name: 'Left-Hand Drive Cabin (US Spec)',
+                desc: 'Vehicle left = up x forward. Steering wheel, driver eye and the door opened by "Front Left" all sit on that side.',
+                run: () => {
+                    closeAllDoors();
+                    for (let i = 0; i < 80; i++) animateDoors(0.05);
+                    bodyGroup.updateMatrixWorld(true);
+                    const left = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0));
+                    const wheel = bodyGroup.getObjectByName('steeringWheel');
+                    const wp = wheel.getWorldPosition(new THREE.Vector3());
+                    const inv = new THREE.Matrix4().copy(bodyGroup.matrixWorld).invert();
+                    wp.applyMatrix4(inv);
+                    assert(wp.dot(left) > 0.25, `Steering wheel on vehicle left: lateral ${wp.dot(left).toFixed(3)} m`);
+                    const eye = new THREE.Vector3(DRIVER_EYE.x, DRIVER_EYE.y, DRIVER_EYE.z);
+                    assert(eye.dot(left) > 0.25, `FPV driver eye on vehicle left: ${eye.dot(left).toFixed(3)} m`);
+                    const skin = bodyGroup.getObjectByName('frontDoor_L').getObjectByName('doorSkin');
+                    const c = new THREE.Box3().setFromObject(skin).getCenter(new THREE.Vector3()).applyMatrix4(inv);
+                    assert(c.dot(left) > 0.6, `frontDoor_L skin is on vehicle left: ${c.dot(left).toFixed(3)} m`);
+                    toggleLeftDoor();
+                    for (let i = 0; i < 60; i++) animateDoors(0.05);
+                    bodyGroup.updateMatrixWorld(true);
+                    const c2 = new THREE.Box3().setFromObject(skin).getCenter(new THREE.Vector3()).applyMatrix4(inv);
+                    assert(c2.dot(left) > c.dot(left) + 0.2, `Front Left door swings outboard: +${(c2.dot(left) - c.dot(left)).toFixed(3)} m`);
+                    closeAllDoors();
+                    for (let i = 0; i < 80; i++) animateDoors(0.05);
+                }
+            },
+            {
+                id: 'cabin_gauge_test',
+                name: 'Optitron Needles Track Speed & RPM',
+                desc: 'Needles sweep clockwise with speed / rpm over a 270 deg dial, 0 at rest, clamped at full scale.',
+                run: () => {
+                    const pivots = [];
+                    bodyGroup.getObjectByName('instrumentCluster').traverse((o) => {
+                        if (o.isGroup && o.children.length === 2 && o.children[0].geometry
+                            && o.children[0].geometry.type === 'BoxGeometry') pivots.push(o);
+                    });
+                    assert(pivots.length === 3, `Three dial needles found: ${pivots.length}`);
+                    const [tach, speed] = pivots;
+                    const A0 = Math.PI * 0.75, SW = Math.PI * 1.5;
+                    updateCabinGauges(0, 0);
+                    assert(Math.abs(speed.rotation.z + A0) < 1e-6, 'Speedo reads 0 at rest');
+                    updateCabinGauges(100 * 1.609, 3500 / 6500);
+                    const want = -(A0 + SW * (100 / 140));
+                    assert(Math.abs(speed.rotation.z - want) < 1e-3, `100 mph needle at ${speed.rotation.z.toFixed(3)} rad (want ${want.toFixed(3)})`);
+                    const wantT = -(A0 + SW * 0.5);
+                    assert(Math.abs(tach.rotation.z - wantT) < 1e-3, `3500 rpm tach at ${tach.rotation.z.toFixed(3)} rad`);
+                    updateCabinGauges(999, 3);
+                    assert(Math.abs(speed.rotation.z + A0 + SW) < 1e-6, 'Speedo clamps at full scale');
+                    updateCabinGauges(0, 0.13);
+                }
+            },
+            {
+                id: 'cabin_package_test',
+                name: 'Cabin Fits Inside The Body',
+                desc: 'Every interior part stays within the body shell (width, floor, roof) and the wheel rim clears the driver cushion.',
+                run: () => {
+                    closeAllDoors();
+                    for (let i = 0; i < 80; i++) animateDoors(0.05);
+                    bodyGroup.updateMatrixWorld(true);
+                    const inv = new THREE.Matrix4().copy(bodyGroup.matrixWorld).invert();
+                    const local = (o) => new THREE.Box3().setFromObject(o).applyMatrix4(inv);
+                    const cab = local(bodyGroup.getObjectByName('cabinInterior'));
+                    // Per-vertex: every cabin point sits inboard of the body skin at its height.
+                    let worst = -Infinity, worstName = '';
+                    const v = new THREE.Vector3();
+                    bodyGroup.getObjectByName('cabinInterior').traverse((o) => {
+                        if (!o.isMesh) return;
+                        const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+                        const pos = o.geometry.attributes.position;
+                        for (let i = 0; i < pos.count; i++) {
+                            v.fromBufferAttribute(pos, i).applyMatrix4(m);
+                            const over = Math.abs(v.z) - halfWidth(v.y);
+                            if (over > worst) { worst = over; worstName = o.name || o.parent.name; }
+                        }
+                    });
+                    assert(worst < -0.008, `Cabin stays inside skin: closest ${(-worst * 1000).toFixed(0)} mm inboard (${worstName})`);
+                    assert(cab.min.y > 0.35, `Cabin floor above ground clearance: ${cab.min.y.toFixed(3)} m`);
+                    assert(cab.max.y < 1.645, `Headliner under roof skin: ${cab.max.y.toFixed(3)} m`);
+                    // Knee/thigh room: straight down from the rim's lowest point to
+                    // whatever is beneath it (cushion or floor) must be >= 100 mm.
+                    const rimMesh = bodyGroup.getObjectByName('steeringWheel').children[0];
+                    const rp = rimMesh.geometry.attributes.position;
+                    const low = new THREE.Vector3(0, Infinity, 0), q = new THREE.Vector3();
+                    for (let i = 0; i < rp.count; i++) {
+                        q.fromBufferAttribute(rp, i).applyMatrix4(rimMesh.matrixWorld);
+                        if (q.y < low.y) low.copy(q);
+                    }
+                    const below = new THREE.Raycaster(low.clone().add(new THREE.Vector3(0, -0.001, 0)),
+                        new THREE.Vector3(0, -1, 0)).intersectObject(bodyGroup.getObjectByName('cabinInterior'), true)
+                        .find(h => h.object !== rimMesh && h.object.parent.name !== 'steeringColumn');
+                    const gap = below ? below.distance : Infinity;
+                    assert(gap > 0.10, `Clearance under rim bottom: ${(gap * 1000).toFixed(0)} mm (to ${below ? below.object.name || below.object.parent.name : 'nothing'})`);
+                    const eye = new THREE.Vector3(DRIVER_EYE.x, DRIVER_EYE.y, DRIVER_EYE.z);
+                    const hub = local(bodyGroup.getObjectByName('steeringWheel')).getCenter(new THREE.Vector3());
+                    const reach = eye.distanceTo(hub);
+                    assert(reach > 0.45 && reach < 0.70, `Eye-to-wheel distance: ${(reach * 1000).toFixed(0)} mm`);
+                    const arm = bodyGroup.getObjectByName('frontDoor_L').getObjectByName('doorArmrest');
+                    assert(!!arm, 'Door armrest is built inside the door (swings with it)');
+                }
+            },
+            {
+                id: 'cabin_floor_closed_test',
+                name: 'Rear Floor Is Closed',
+                desc: 'Looking straight down anywhere over the rear seat and cargo floor, the first surface is cabin trim, never the exterior wheel-well liner or underbody showing through a hole.',
+                run: () => {
+                    closeAllDoors();
+                    for (let i = 0; i < 80; i++) animateDoors(0.05);
+                    bodyGroup.updateMatrixWorld(true);
+                    const cabin = bodyGroup.getObjectByName('cabinInterior');
+                    const targets = [];
+                    bodyGroup.traverse((o) => { if (o.isMesh && o.visible) targets.push(o); });
+                    const inCabin = (o) => { for (let q = o; q; q = q.parent) if (q === cabin) return true; return false; };
+                    const rc = new THREE.Raycaster();
+                    const down = new THREE.Vector3(0, -1, 0).transformDirection(bodyGroup.matrixWorld);
+                    let rays = 0; const leaks = [];
+                    for (let x = -0.55; x >= -1.80; x -= 0.05) {
+                        for (let z = -0.72; z <= 0.7201; z += 0.04) {
+                            rc.set(bodyGroup.localToWorld(new THREE.Vector3(x, 1.0, z)), down);
+                            const hit = rc.intersectObjects(targets, false)[0];
+                            rays++;
+                            if (!hit || !inCabin(hit.object)) {
+                                leaks.push(`${hit ? (hit.object.name || hit.object.parent.name) : 'nothing'} @ x=${x.toFixed(2)} z=${z.toFixed(2)}`);
+                            }
+                        }
+                    }
+                    assert(leaks.length === 0, `Rear floor closed: ${rays - leaks.length}/${rays} rays land on cabin trim${leaks.length ? ' — first leak: ' + leaks[0] : ''}`);
+                }
+            },
+            {
+                id: 'tailgate_swing_test',
+                name: 'Side-Hinged Tailgate Swing Lerp',
+                desc: 'Verifies side-hinged backdoor pivots open outwards and close aerodynamic profiles.',
+                run: () => {
+                    // Close all
+                    if (doorStateB.open) toggleBackDoor();
+                    assert(doorStateB.open === false, "Back door state initialized to closed.");
+                    assert(doorStateB.targetAngle === 0, "Hinge target angle is zero.");
+                    
+                    // Open backdoor
+                    toggleBackDoor();
+                    assert(doorStateB.open === true, "Back door state toggles to open.");
+                    assert(Math.abs(doorStateB.targetAngle) > 1.0, `Hinge target opens wide. Angle: ${doorStateB.targetAngle.toFixed(4)}`);
+
+                    // Contract: the free (left) edge swings rearward, outside the body,
+                    // about the US-spec right-side hinge.
+                    for (let i = 0; i < 60; i++) animateDoors(0.05);
+                    const freeEdge = new THREE.Vector3(0, 0, 1.24).applyEuler(doorPivotB.rotation);
+                    assert(freeEdge.x < -0.8, `Free edge swings rearward clear of body: dx=${freeEdge.x.toFixed(3)}`);
+
+                    // Close backdoor
+                    toggleBackDoor();
+                }
+            },
+            {
+                id: 'underglow_cycling_test',
+                name: 'Neon Underglow Intensities & Cycling',
+                desc: 'Asserts active neon index cycles through colors including cyan, pink, and off.',
+                run: () => {
+                    setUnderglow(0); // OFF
+                    assert(activeUnderglowIndex === 0, "Underglow index set to OFF.");
+                    
+                    setUnderglow(1); // Cyan
+                    assert(activeUnderglowIndex === 1, "Underglow index set to Cyan.");
+                    
+                    setUnderglow(3); // Lime
+                    assert(activeUnderglowIndex === 3, "Underglow index set to Lime.");
+                }
+            },
+            {
+                id: 'underglow_kit_contract_test',
+                name: 'Underglow Kit: OFF State, Modes & Car Swap',
+                desc: 'OFF hides glow + zero light; modes wrap; a new layout remounts and keeps the selection.',
+                run: () => {
+                    setUnderglow(0);
+                    let kit = getUnderglowKit();
+                    assert(kit && !kit.pool.visible && !kit.strips.visible, "OFF hides pool and strips.");
+                    assert(kit.lights.every(l => l.intensity === 0), "OFF leaves fill lights dark.");
+
+                    setUnderglow(-1);
+                    assert(activeUnderglowIndex === UG_COLORS.length - 1, "Negative index wraps to last colour.");
+                    setUnderglow(1);
+                    updateUnderglow(1.0);
+                    assert(kit.pool.visible && kit.strips.visible, "ON shows pool and strips.");
+                    assert(kit.lights[0].intensity > 0, "ON drives the fill light.");
+
+                    setUnderglowMode(UG_MODES.length);
+                    assert(activeUnderglowMode === 0, "Mode index wraps past the end.");
+                    setUnderglowMode(3);
+                    updateUnderglow(2.0);
+                    assert(kit.uniforms.uMode.value === UG_MODES[3].id, "Mode reaches shader uniform.");
+
+                    const rav4 = buildRav4UnderglowLayout();
+                    assert(rav4.footprint.halfLength > 1.9 && rav4.footprint.halfWidth > 0.8, "RAV4 footprint derived from spec.");
+                    const small = { ...rav4, strips: rav4.strips.slice(0, 2),
+                        footprint: { cx: 0, halfLength: 1.5, halfWidth: 0.7, radius: 0.3 } };
+                    const old = kit;
+                    kit = mountUnderglow(carGroup, bodyGroup, small);
+                    assert(!old.pool.parent && !old.strips.parent, "Previous kit detached on remount.");
+                    assert(kit.strips.children.length === 2, "New kit builds strips from its layout.");
+                    assert(kit.uniforms.uMode.value === UG_MODES[3].id && kit.pool.visible, "Selection survives car swap.");
+
+                    mountUnderglow(carGroup, bodyGroup, rav4);
+                    setUnderglowMode(0);
+                    setUnderglow(0);
+                }
+            },
+            {
+                id: 'wheel_styles_test',
+                name: 'Custom Wheel Styles Config',
+                desc: 'Verifies wheel active style index applies correct visibility styles to active groups.',
+                run: () => {
+                    setWheelStyle(0);
+                    assert(activeWheelStyle === 0, "Wheel style index set to Limited 6-Spoke.");
+                    
+                    setWheelStyle(2);
+                    assert(activeWheelStyle === 2, "Wheel style index set to Midnight Black Chrome.");
+                }
+            }
+        ];
+
+        let passedCount = 0;
+        let failedCount = 0;
+
+        async function runAllTests() {
+            logArea.innerHTML = "Initializing Test Suites...<br>";
+            testContainer.innerHTML = "";
+
+            document.getElementById('statTotal').textContent = tests.length;
+
+            for (let t of tests) {
+                const item = document.createElement('div');
+                item.className = 'test-item';
+                item.innerHTML = `
+                    <div class="test-info">
+                        <div class="test-name">${t.name}</div>
+                        <div class="test-desc">${t.desc}</div>
+                    </div>
+                    <div id="badge_${t.id}" class="test-badge badge-running">RUNNING</div>
+                `;
+                testContainer.appendChild(item);
+
+                // Small delay for neat visual step logging
+                await new Promise(r => setTimeout(r, 80));
+
+                const badge = document.getElementById(`badge_${t.id}`);
+                try {
+                    t.run();
+                    badge.textContent = "PASSED";
+                    badge.className = "test-badge badge-passed";
+                    passedCount++;
+                } catch (err) {
+                    badge.textContent = "FAILED";
+                    badge.className = "test-badge badge-failed";
+                    failedCount++;
+                    console.error(err);
+                }
+
+                updateStats();
+            }
+        }
+
+        function updateStats() {
+            document.getElementById('statPassed').textContent = passedCount;
+            document.getElementById('statFailed').textContent = failedCount;
+            
+            const rate = Math.round((passedCount / tests.length) * 100);
+            document.getElementById('statRate').textContent = `${rate}%`;
+        }
+
+        // Run
+        runAllTests();
+    </script>
+</body>
+</html>

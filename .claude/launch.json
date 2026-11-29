@@ -1,0 +1,8 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "toyoder", "runtimeExecutable": "npx", "runtimeArgs": ["-y", "serve", "-l", "5000", "."], "port": 5000 },
+    { "name": "toyoder-alt", "runtimeExecutable": "npx", "runtimeArgs": ["-y", "serve", "-l", "5003", "."], "port": 5003, "autoPort": false },
+    { "name": "toyoder-glow", "runtimeExecutable": "npx", "runtimeArgs": ["-y", "serve", "-l", "5007", "."], "port": 5007, "autoPort": false }
+  ]
+}
