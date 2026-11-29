@@ -342,7 +342,9 @@
         import { spareTireCoverObj, roofRackObj } from './js/vehicle/rav4/body.js';
         import { bodyPaint, glassMat, headlightMat } from './js/vehicle/rav4/materials.js';
         import { doorPivotB, rearDoorPivotL, rearDoorPivotR } from './js/vehicle/rav4/doors.js';
-        import { halfWidth } from './js/vehicle/rav4/spec.js';
+        import { halfWidth, rearX, beltY, roofBandY, greenSection, lowerSection, tailgateHalfUpper, TAILGATE_HALF_LOW, REAR_BUMPER_TOP } from './js/vehicle/rav4/spec.js';
+        import { sectionPoint } from './js/vehicle/rav4/skin.js';
+        import { PLATE } from './js/vehicle/rav4/licensePlate.js';
         import { setUnderglowMode, activeUnderglowMode, mountUnderglow, getUnderglowKit, UNDERGLOW_COLORS as UG_COLORS, UNDERGLOW_MODES as UG_MODES, updateUnderglow } from './js/vehicle/customization/underglow/index.js';
         import { buildRav4UnderglowLayout } from './js/vehicle/rav4/underglowLayout.js';
         import { carGroup } from './js/vehicle/rav4/buildRav4.js';
@@ -761,6 +763,101 @@
                         }
                     }
                     assert(leaks.length === 0, `Rear floor closed: ${rays - leaks.length}/${rays} rays land on cabin trim${leaks.length ? ' — first leak: ' + leaks[0] : ''}`);
+                }
+            },
+            {
+                id: 'tailgate_seam_closed_test',
+                name: 'Tailgate & Roof-Band Shut Lines Are Backed',
+                desc: 'Rays aimed straight into every tailgate shut line (sides, roof band, bumper) and the roof-band seam along both flanks stop at the skin; gaps never look through the cabin or the car.',
+                run: () => {
+                    closeAllDoors();
+                    for (let i = 0; i < 80; i++) animateDoors(0.05);
+                    bodyGroup.updateMatrixWorld(true);
+                    const targets = [];
+                    bodyGroup.traverse((o) => { if (o.isMesh && o.visible) targets.push(o); });
+                    const rc = new THREE.Raycaster();
+                    const fwd = new THREE.Vector3(1, 0, 0).transformDirection(bodyGroup.matrixWorld);
+                    let rays = 0; const leaks = [];
+                    const cast = (y, z) => {
+                        rays++;
+                        rc.set(bodyGroup.localToWorld(new THREE.Vector3(-3.5, y, z)), fwd);
+                        const hit = rc.intersectObjects(targets, false)[0];
+                        const x = hit ? bodyGroup.worldToLocal(hit.point.clone()).x : Infinity;
+                        if (x > rearX(y) + 0.05) leaks.push(`${hit ? (hit.object.name || hit.object.parent.name) : 'nothing'} @ y=${y.toFixed(3)} z=${z.toFixed(3)}`);
+                    };
+                    const yTop = roofBandY(-2.05);
+                    for (let y = 0.64; y < yTop - 0.01; y += 0.04) {
+                        const below = y < beltY(-2.1);
+                        const edge = below ? TAILGATE_HALF_LOW : tailgateHalfUpper(greenSection(y));
+                        for (const s of [1, -1]) for (let k = -6; k <= 6; k++) cast(y, s * (edge + k * 0.0015));
+                    }
+                    for (let z = -0.5; z <= 0.5001; z += 0.05) {
+                        for (let k = -6; k <= 4; k++) cast(yTop + k * 0.0015, z);
+                        for (let k = -4; k <= 6; k++) cast(REAR_BUMPER_TOP + k * 0.0015, z);
+                    }
+                    const sideLeaks = [];
+                    for (const s of [1, -1]) for (let x = -1.85; x <= 0.1; x += 0.1) {
+                        for (let k = -8; k <= 4; k++) {
+                            const y = roofBandY(x) + k * 0.001;
+                            rays++;
+                            rc.set(bodyGroup.localToWorld(new THREE.Vector3(x, y, s * 3)), new THREE.Vector3(0, 0, -s).transformDirection(bodyGroup.matrixWorld));
+                            const hit = rc.intersectObjects(targets, false)[0];
+                            const z = hit ? Math.abs(bodyGroup.worldToLocal(hit.point.clone()).z) : 0;
+                            if (z < halfWidth(y) - 0.05) sideLeaks.push(`${hit ? (hit.object.name || hit.object.parent.name) : 'nothing'} @ x=${x.toFixed(2)} y=${y.toFixed(3)}`);
+                        }
+                    }
+                    leaks.push(...sideLeaks);
+                    assert(leaks.length === 0, `Tailgate + roof-band seams backed: ${rays - leaks.length}/${rays} rays stop at the rear face${leaks.length ? ' — first leak: ' + leaks[0] : ''}`);
+                }
+            },
+            {
+                id: 'license_plate_fit_test',
+                name: 'License Plate Sits Flush, Clear of Spare',
+                desc: 'Plate follows the bulged tailgate skin within 2 mm, stays inside the tailgate shut lines, and no corner hides behind the spare tire disc.',
+                run: () => {
+                    closeAllDoors();
+                    for (let i = 0; i < 80; i++) animateDoors(0.05);
+                    bodyGroup.updateMatrixWorld(true);
+                    const plate = bodyGroup.getObjectByName('licensePlate');
+                    const bezel = bodyGroup.getObjectByName('licensePlateBezel');
+                    assert(!!plate && !!bezel, 'Plate and bezel are built on the tailgate');
+                    const pts = (m) => {
+                        const a = m.geometry.attributes.position; const out = [];
+                        for (let i = 0; i < a.count; i++) out.push(bodyGroup.worldToLocal(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld)));
+                        return out;
+                    };
+                    let worst = 0;
+                    for (const p of pts(plate)) {
+                        const skin = sectionPoint(lowerSection(p.y), 'rear', 1, p.z);
+                        worst = Math.max(worst, Math.abs((skin.x - p.x) - 0.004));
+                    }
+                    assert(worst < 0.002, `Plate follows tailgate skin: worst stand-off error ${(worst * 1000).toFixed(2)} mm`);
+                    const maxZ = Math.max(...pts(bezel).map(p => Math.abs(p.z)));
+                    assert(maxZ < TAILGATE_HALF_LOW - 0.004, `Plate bezel inside tailgate shut line: |z| ${maxZ.toFixed(3)} < ${(TAILGATE_HALF_LOW - 0.004).toFixed(3)}`);
+                    const spare = bodyGroup.worldToLocal(spareTireCoverObj.getWorldPosition(new THREE.Vector3()));
+                    const clear = Math.min(...[-1, 1].flatMap(a => [-1, 1].map(b => Math.hypot(PLATE.z + a * PLATE.w / 2 - spare.z, PLATE.y + b * PLATE.h / 2 - spare.y))));
+                    assert(clear > 0.358, `Plate corners clear spare disc (r 0.358): nearest ${clear.toFixed(3)} m`);
+                }
+            },
+            {
+                id: 'spoiler_watertight_test',
+                name: 'Roof Spoiler Is Closed',
+                desc: 'Spoiler sweep + end caps form a watertight shell: no open boundary edges, so the wing never looks hollow end-on.',
+                run: () => {
+                    const spoiler = bodyGroup.getObjectByName('spoiler');
+                    const caps = spoiler && spoiler.getObjectByName('spoiler_caps');
+                    assert(!!caps, 'Spoiler has end caps');
+                    const edges = new Map();
+                    const key = (a, i) => `${a.getX(i).toFixed(5)},${a.getY(i).toFixed(5)},${a.getZ(i).toFixed(5)}`;
+                    for (const m of [spoiler, caps]) {
+                        const a = m.geometry.attributes.position; const ix = m.geometry.index.array;
+                        for (let t = 0; t < ix.length; t += 3) for (let e = 0; e < 3; e++) {
+                            const k = [key(a, ix[t + e]), key(a, ix[t + (e + 1) % 3])].sort().join('|');
+                            edges.set(k, (edges.get(k) || 0) + 1);
+                        }
+                    }
+                    const open = [...edges.values()].filter(c => c === 1).length;
+                    assert(open === 0, `Spoiler watertight: ${open} open boundary edges`);
                 }
             },
             {

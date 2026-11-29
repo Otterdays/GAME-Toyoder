@@ -89,7 +89,9 @@ function buildTailgateSeamBacking(bodyGroup) {
     for (const s of [1, -1]) {
         const edge = (sec) => tailgateHalfUpper(sec);
         g.add(greenPatch([{
-            seg: 'rear', from: (sec) => s * (edge(sec) - SEAM_BACK), to: (sec) => s * (edge(sec) + SEAM_BACK)
+            seg: 'rear',
+            from: (sec) => s * (edge(sec) - SEAM_BACK),
+            to: (sec) => s * (edge(sec) + SEAM_BACK)
         }], sashMat, { ...opts, yLo: (ref) => beltY(ref.x) - 0.02 }).mesh);
         g.add(makePatch({
             section: S, refY: 0.85, yLo: REAR_BUMPER_TOP - 0.02, yHi: yBelt, ...opts,
@@ -100,14 +102,19 @@ function buildTailgateSeamBacking(bodyGroup) {
         }).mesh);
     }
     const across = (pad) => [{
-        seg: 'rear', from: (sec) => -(tailgateHalfUpper(sec) + pad), to: (sec) => tailgateHalfUpper(sec) + pad
+        seg: 'rear',
+        from: (sec) => -(tailgateHalfUpper(sec) + pad),
+        to: (sec) => tailgateHalfUpper(sec) + pad
     }];
     g.add(greenPatch(across(SEAM_BACK), sashMat, {
         ...opts, yLo: (ref) => roofBandY(ref.x) - 0.03, yHi: (ref) => roofBandY(ref.x) + 0.006
     }).mesh);
     g.add(makePatch({
-        section: S, refY: 0.85, ...opts, yLo: REAR_BUMPER_TOP - 0.02, yHi: REAR_BUMPER_TOP + 0.03,
-        spans: [{ seg: 'rear', from: -(TAILGATE_HALF_LOW + SEAM_BACK), to: TAILGATE_HALF_LOW + SEAM_BACK }]
+        section: S, refY: 0.85, ...opts,
+        yLo: REAR_BUMPER_TOP - 0.02, yHi: REAR_BUMPER_TOP + 0.03,
+        spans: [{
+            seg: 'rear', from: -(TAILGATE_HALF_LOW + SEAM_BACK), to: TAILGATE_HALF_LOW + SEAM_BACK
+        }]
     }).mesh);
     bodyGroup.add(g);
 }

@@ -162,3 +162,12 @@ None
 - Open: fill PointLight still throws a specular streak on the glossy showroom floor at low camera angles (toned down, not removed). Option: drop the light and fake wheel/tire bounce in the pool shader.
 - Assumed: daytime glow is subtle by nature (additive on bright asphalt); no time-of-day scaling added.
 - [x] 2026-11-29: A-pillar/windshield base seated on hood; binnacle back wall + driver dash profile closed. Verified exterior + driver-eye views; tests.html 20/20.
+
+## [AMENDED 2026-11-29]: Plate / seam / spoiler fixes
+- [x] `licensePlate.js` (new): plate = makePatch on lowerSection rear (conforms to bulge), bezel sweep, canvas face. PLATE {z 0.448, y 0.69}. Spare y 0.95 -> 0.985 (`SPARE_Y` in closures.js).
+- [x] `closures.js` `buildTailgateSeamBacking`: sashMat flanges at offset -0.016 behind tailgate side/top/bottom shut lines (body side, stay when tailgate opens).
+- [x] `greenhouse.js` `roofBandFlange`: full-loop flange behind roof-band seam (slit was see-through end to end).
+- [x] `geoHelpers.js` `sweepEndCaps`; spoiler capped.
+- [x] Tests: `tailgate_seam_closed_test` (1606 rays; 198 + 16 leak with flanges hidden), `license_plate_fit_test`, `spoiler_watertight_test`.
+- Executed: tests.html 23/23; in-app views of plate, D-pillar/tailgate seam, spoiler end.
+- Open: plate location (right of spare) unconfirmed vs real XA30 — web search inconclusive. Tailgate edges are zero-thickness when open (pre-existing).

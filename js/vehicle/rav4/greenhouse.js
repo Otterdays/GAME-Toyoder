@@ -11,6 +11,7 @@ import {
     greenSection, sideTag, beltY, dPillarLineX, tailgateHalfUpper, roofEdgeY, roofBandY
 } from './spec.js';
 import { makePatch, makeRingCap, sampleOutline, sweepFrames, fullLoopSpans } from './skin.js';
+import { sweepEndCaps } from './geoHelpers.js';
 
 const G = greenSection;
 const HALF_PI = Math.PI / 2;
@@ -126,6 +127,22 @@ function buildRoof(parent) {
         name: 'roofBand'
     });
     parent.add(band.mesh);
+    // Pillars, frames and tailgate stop 4 mm under the band; without a flange
+    // behind that shut line the slit looked clean through the car to the sky.
+    const flange = makePatch({
+        section: G,
+        spans: fullLoopSpans(),
+        yLo: (ref) => roofBandY(ref.x) - 0.02,
+        yHi: (ref) => roofBandY(ref.x) + 0.008,
+        refY: 1.63,
+        range: [0, 0],
+        gapLo: 0,
+        gapHi: 0,
+        offset: -0.016,
+        mat: sashMat,
+        name: 'roofBandFlange'
+    });
+    parent.add(flange.mesh);
 
     const frames = sampleOutline(G, fullLoopSpans(), ROOF_EDGE_Y, 0.03, roofEdgeY);
     frames.pop();
@@ -169,6 +186,8 @@ function buildSpoiler(parent) {
     const spoiler = sweepFrames(frames, profile, bodyPaint, false);
     spoiler.name = 'spoiler';
     parent.add(spoiler);
+    // Open sweep ends showed the wing as a hollow shell from the side.
+    spoiler.add(sweepEndCaps(spoiler, profile.length));
 
     const yTop = roofEdgeY(-2.1);
     const sec = G(yTop);
