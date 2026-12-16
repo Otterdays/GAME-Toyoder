@@ -8,7 +8,7 @@
 
 import { resizeEngine } from './engine.js';
 import { buildCar, headlightMat, updateHazards } from './car.js';
-import { startHorn, stopHorn } from './audio.js';
+import { startHorn, stopHorn, unlockAudio } from './audio.js';
 import { initUI } from './ui.js';
 import { initInput } from './core/input.js';
 import { game, isDriving } from './core/state.js';
@@ -57,5 +57,7 @@ document.getElementById('menuSettingsBtn').addEventListener('click', () => {
 });
 
 showMainMenu();
+window.addEventListener('pointerdown', unlockAudio, { once: true });
+window.addEventListener('keydown', unlockAudio, { once: true });
 window.addEventListener('resize', resizeEngine);
 startGameLoop(car);

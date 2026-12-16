@@ -22,7 +22,7 @@ import {
 } from '../physics.js';
 import { updateEnvironment, checkCollisions, updateTraffic } from '../environment.js';
 import {
-    updateHUD, updateHUDScore, flashDamageIndicator, showNearMissCombo
+    updateHUD, updateHUDScore, updateDistanceHUD, flashDamageIndicator, showNearMissCombo
 } from '../ui.js';
 import { getDriveInput } from '../core/input.js';
 import { game } from '../core/state.js';
@@ -112,12 +112,19 @@ function resolveImpacts(carPos, dt) {
         playCollisionSound(hitTraffic ? 1.25 : 1.0);
         flashDamageIndicator();
         addDriftPoints(0, -driftMultiplier + 1);
+        game.nearMissStreak = 0;
+        game.nearMissStreakTimer = 0;
         adjustTrialClock(-5.0);
     } else if (nearMissTriggered || trafficNearMiss) {
+        game.nearMissStreak = Math.min(5, game.nearMissStreak + 1);
+        game.nearMissStreakTimer = 5.0;
+        const basePts = trafficNearMiss ? 250 : 150;
+        const awarded = basePts * game.nearMissStreak;
+        const label = trafficNearMiss ? 'TRAFFIC NEAR MISS!' : 'CONE NEAR MISS!';
         playNearMissSound();
-        showNearMissCombo();
+        showNearMissCombo(awarded, label, game.nearMissStreak);
         addBoostEnergy(trafficNearMiss ? 0.28 : 0.18);
-        addDriftPoints(trafficNearMiss ? 250 : 150, 1.0);
+        addDriftPoints(awarded, 1.0);
         updateHUDScore(driftScore);
         adjustTrialClock(5.0);
     }
@@ -127,7 +134,11 @@ function resolveImpacts(carPos, dt) {
 function tickTrialClock(dt) {
     if (!(game.timeTrial && game.timeTrialActive)) return false;
     game.timeRemaining = Math.max(0, game.timeRemaining - dt);
-    document.getElementById('trialTimerVal').textContent = game.timeRemaining.toFixed(1) + 's';
+    const el = document.getElementById('trialTimerVal');
+    if (el) {
+        el.textContent = game.timeRemaining.toFixed(1) + 's';
+        el.classList.toggle('timer-urgent', game.timeRemaining > 0 && game.timeRemaining < 10.0);
+    }
     return game.timeRemaining <= 0;
 }
 
@@ -136,6 +147,12 @@ export function stepDrive(car, dt) {
     const { dx, dz, visualSteer } = stepPhysics(input, dt);
     applyPoseAndSuspension(car, dt, dx, dz, visualSteer);
     const isSliding = updateSkids(car, dt);
+
+    game.runDistanceM += Math.hypot(dx, dz);
+    if (game.nearMissStreakTimer > 0) {
+        game.nearMissStreakTimer = Math.max(0, game.nearMissStreakTimer - dt);
+        if (game.nearMissStreakTimer === 0) game.nearMissStreak = 0;
+    }
 
     const rpmRatio = currentRpm / RPM_MAX;
     updateEngineSound(rpmRatio, Math.max(0.08, input.throttle), boostActive, gearShiftPulse);
@@ -149,7 +166,9 @@ export function stepDrive(car, dt) {
     updateDriveCamera(car.carGroup, dt, onShoulder);
 
     const speedKmh = Math.abs(Math.round(carSpeed * 350));
+    if (speedKmh > game.runTopSpeedKmh) game.runTopSpeedKmh = speedKmh;
     updateCabinGauges(speedKmh, rpmRatio);
+    updateDistanceHUD(game.runDistanceM);
     updateHUD(
         speedKmh, rpmRatio, currentGear, isSliding,
         Math.floor(driftScore), Math.floor(driftMultiplier),

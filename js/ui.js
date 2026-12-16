@@ -5,10 +5,17 @@
  * and time-of-day selectors.
  */
 
-import { setPaint, setSuspension, setWindowTint, toggleAccessories, toggleLeftDoor, toggleRightDoor, toggleBackDoor, toggleRearLeftDoor, toggleRearRightDoor, closeAllDoors, doorStateL, doorStateR, doorStateB, doorStateRL, doorStateRR, setWheelStyle, WHEEL_STYLE_NAMES, activeWheelStyle } from './car.js';
-import { initUnderglowControls } from './ui/underglowControls.js';
+import {
+    setPaint, setSuspension, setWindowTint, toggleAccessories,
+    toggleLeftDoor, toggleRightDoor, toggleBackDoor, toggleRearLeftDoor, toggleRearRightDoor,
+    closeAllDoors, doorStateL, doorStateR, doorStateB, doorStateRL, doorStateRR,
+    setWheelStyle, WHEEL_STYLE_NAMES, activeWheelStyle, setUnderglow, setUnderglowMode
+} from './car.js';
+import { initUnderglowControls, syncUnderglowControls } from './ui/underglowControls.js';
 import { setTimeOfDay, getTimeModeName } from './engine.js';
-import { toggleRadio } from './audio.js';
+import { toggleRadio, startEngineSound, stopEngineSound } from './audio.js';
+import { getProfile, updateGarageProfile } from './core/saveLoad.js';
+import { game } from './core/state.js';
 
 // Elements Cache
 const speedValue = document.getElementById('speedValue');
@@ -17,6 +24,7 @@ const boostBar = document.getElementById('boostBar');
 const gearVal = document.getElementById('gearVal');
 const timeBadge = document.getElementById('timeBadge');
 const scoreVal = document.getElementById('scoreVal');
+const distanceVal = document.getElementById('distanceVal');
 const comboVal = document.getElementById('comboVal');
 
 // Color palettes for the customizable side garage
@@ -52,31 +60,81 @@ export function initUI(onEnterDrive, onEnterView, onEnterTimeTrial, onExitToMenu
         const color = COLOR_PALETTE[activeColorIndex];
         setPaint(color.hex, color.metal, color.rough);
         document.getElementById('paintName').textContent = color.name;
+        updateGarageProfile({ paintIndex: activeColorIndex });
     });
 
     document.getElementById('wheelStyleBtn').addEventListener('click', () => {
         const nextStyle = (activeWheelStyle + 1) % WHEEL_STYLE_NAMES.length;
         setWheelStyle(nextStyle);
-        document.getElementById('wheelStyleBtn').textContent = `🛞 Wheel Style: ${WHEEL_STYLE_NAMES[nextStyle]}`;
+        const label = `🛞 Wheel Style: ${WHEEL_STYLE_NAMES[nextStyle]}`;
+        document.getElementById('wheelStyleBtn').textContent = label;
+        updateGarageProfile({ wheelStyle: nextStyle });
     });
 
     document.getElementById('suspensionSlider').addEventListener('input', (e) => {
         const height = parseFloat(e.target.value);
         setSuspension(height);
+        updateGarageProfile({ suspension: height });
     });
 
     document.getElementById('tintSlider').addEventListener('input', (e) => {
         const tint = parseFloat(e.target.value);
         setWindowTint(tint);
+        updateGarageProfile({ tint });
     });
 
-    initUnderglowControls();
+    initUnderglowControls((underglowColor, underglowMode) => {
+        updateGarageProfile({ underglowColor, underglowMode });
+    });
 
     const checkRack = document.getElementById('checkRack');
     const checkTire = document.getElementById('checkTire');
-    const updateAcc = () => toggleAccessories(checkTire.checked, checkRack.checked);
+    const updateAcc = () => {
+        toggleAccessories(checkTire.checked, checkRack.checked);
+        updateGarageProfile({ spareTire: checkTire.checked, roofRack: checkRack.checked });
+    };
     checkRack.addEventListener('change', updateAcc);
     checkTire.addEventListener('change', updateAcc);
+
+    // Hold-or-click to rev V6 in garage (also works with W / Up Arrow in Garage)
+    const revBtn = document.getElementById('revEngineBtn');
+    if (revBtn) {
+        let revStopTimer = null;
+        const startRev = () => {
+            if (revStopTimer) {
+                clearTimeout(revStopTimer);
+                revStopTimer = null;
+            }
+            game.garageRevActive = true;
+            game.garageRevBlipTimer = Math.max(game.garageRevBlipTimer, 0.42);
+            revBtn.setAttribute('aria-pressed', 'true');
+            startEngineSound();
+        };
+        const stopRev = () => {
+            if (!game.garageRevActive) return;
+            game.garageRevActive = false;
+            revBtn.setAttribute('aria-pressed', 'false');
+            if (revStopTimer) clearTimeout(revStopTimer);
+            revStopTimer = setTimeout(() => {
+                revStopTimer = null;
+                const stillRevving = game.garageRevActive || game.garageRevBlipTimer > 0;
+                if (!stillRevving && game.mode !== 'DRIVE') stopEngineSound();
+            }, 1100);
+        };
+        revBtn.addEventListener('pointerdown', startRev);
+        revBtn.addEventListener('pointerup', stopRev);
+        revBtn.addEventListener('pointerleave', stopRev);
+        revBtn.addEventListener('pointercancel', stopRev);
+
+        window.addEventListener('keydown', (e) => {
+            if (game.mode !== 'GARAGE' || e.repeat) return;
+            if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') startRev();
+        });
+        window.addEventListener('keyup', (e) => {
+            if (game.mode !== 'GARAGE') return;
+            if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') stopRev();
+        });
+    }
 
     // 3. Doors toggle in View Mode
     const doorButtons = [
@@ -118,18 +176,63 @@ export function initUI(onEnterDrive, onEnterView, onEnterTimeTrial, onExitToMenu
         const nextIdx = (TIME_ORDER.indexOf(current) + 1) % TIME_ORDER.length;
         applyTimeOfDay(TIME_ORDER[nextIdx]);
     });
+
+    restoreGarageProfile();
+    refreshMenuRecords();
+}
+
+function restoreGarageProfile() {
+    const g = getProfile().garage;
+    activeColorIndex = g.paintIndex % COLOR_PALETTE.length;
+    const color = COLOR_PALETTE[activeColorIndex];
+    setPaint(color.hex, color.metal, color.rough);
+    document.getElementById('paintName').textContent = color.name;
+
+    const wheelIdx = g.wheelStyle % WHEEL_STYLE_NAMES.length;
+    setWheelStyle(wheelIdx);
+    document.getElementById('wheelStyleBtn').textContent =
+        `🛞 Wheel Style: ${WHEEL_STYLE_NAMES[wheelIdx]}`;
+
+    setSuspension(g.suspension);
+    document.getElementById('suspensionSlider').value = String(g.suspension);
+
+    setWindowTint(g.tint);
+    document.getElementById('tintSlider').value = String(g.tint);
+
+    document.getElementById('checkTire').checked = g.spareTire;
+    document.getElementById('checkRack').checked = g.roofRack;
+    toggleAccessories(g.spareTire, g.roofRack);
+
+    setUnderglow(g.underglowColor);
+    setUnderglowMode(g.underglowMode);
+    syncUnderglowControls();
+
+    applyTimeOfDay(g.timeOfDay, false);
+}
+
+export function refreshMenuRecords() {
+    const el = document.getElementById('menuRecords');
+    if (!el) return;
+    const r = getProfile().records;
+    const hasAny = r.bestTimeTrialScore > 0 || r.bestFreeRoamScore > 0 || r.bestTopSpeedKmh > 0;
+    el.style.display = hasAny ? 'grid' : 'none';
+    if (!hasAny) return;
+    document.getElementById('recTrialVal').textContent = r.bestTimeTrialScore.toLocaleString();
+    document.getElementById('recRoamVal').textContent = r.bestFreeRoamScore.toLocaleString();
+    document.getElementById('recSpeedVal').textContent = `${r.bestTopSpeedKmh} km/h`;
 }
 
 export const TIME_ORDER = ['DAY', 'DUSK', 'NIGHT', 'DAWN'];
 const timeListeners = new Set();
 
 /** Single entry point for time-of-day changes; keeps garage button + HUD badge in sync. */
-export function applyTimeOfDay(key) {
+export function applyTimeOfDay(key, persist = true) {
     setTimeOfDay(key);
     const btn = document.getElementById('timeBtn');
     btn.setAttribute('data-time', key);
     btn.textContent = `🌅 Vibe: ${getTimeModeName()}`;
     timeBadge.textContent = getTimeModeName();
+    if (persist) updateGarageProfile({ timeOfDay: key });
     for (const fn of timeListeners) fn(key);
 }
 
@@ -196,6 +299,12 @@ export function updateHUDScore(totalScore) {
     }
 }
 
+export function updateDistanceHUD(meters) {
+    if (distanceVal) {
+        distanceVal.textContent = (meters / 1000).toFixed(2) + ' km';
+    }
+}
+
 /**
  * Visual impact warning for collisions
  */
@@ -219,12 +328,13 @@ export function flashDamageIndicator() {
 }
 
 /**
- * Near miss message popup
+ * Near miss message popup with dynamic points and streak badge
  */
-export function showNearMissCombo() {
+export function showNearMissCombo(points = 150, label = 'NEAR MISS!', streak = 1) {
     const popup = document.createElement('div');
     popup.className = 'near-miss-popup';
-    popup.textContent = '+150 NEAR MISS! ⚡';
+    const streakTxt = streak > 1 ? ` (x${streak} STREAK)` : '';
+    popup.textContent = `+${points} ${label}${streakTxt} ⚡`;
     document.body.appendChild(popup);
 
     setTimeout(() => {

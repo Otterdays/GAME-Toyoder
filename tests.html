@@ -348,6 +348,9 @@
         import { setUnderglowMode, activeUnderglowMode, mountUnderglow, getUnderglowKit, UNDERGLOW_COLORS as UG_COLORS, UNDERGLOW_MODES as UG_MODES, updateUnderglow } from './js/vehicle/customization/underglow/index.js';
         import { buildRav4UnderglowLayout } from './js/vehicle/rav4/underglowLayout.js';
         import { carGroup } from './js/vehicle/rav4/buildRav4.js';
+        import { getProfile, updateGarageProfile, recordRunStats, resetProfile, PROFILE_DEFAULTS } from './js/core/saveLoad.js';
+        import { spawnExhaustFlame, updateParticles, getActiveParticleCounts } from './js/particles.js';
+        import { startEngineSound, updateEngineSound, stopEngineSound, playExhaustPop, getAudioDebugState } from './js/audio.js';
         
         const logArea = document.getElementById('logArea');
         const testContainer = document.getElementById('testContainer');
@@ -948,6 +951,107 @@
                     
                     setWheelStyle(2);
                     assert(activeWheelStyle === 2, "Wheel style index set to Midnight Black Chrome.");
+                }
+            },
+            {
+                id: 'profile_persistence_contract_test',
+                name: 'Garage Profile Save/Load & Sanitization',
+                desc: 'Contract: updateGarageProfile clamps out-of-range values, persists valid state, and resetProfile restores defaults.',
+                run: () => {
+                    const prev = getProfile();
+                    try {
+                        resetProfile();
+                        const g = updateGarageProfile({
+                            paintIndex: 3,
+                            suspension: 99,
+                            tint: -2,
+                            timeOfDay: 'NIGHT',
+                            spareTire: false
+                        });
+                        assert(g.paintIndex === 3, `Paint index saved. Found: ${g.paintIndex}`);
+                        assert(g.suspension === 0.15, `Suspension clamped to +0.15. Found: ${g.suspension}`);
+                        assert(g.tint === 0.15, `Tint clamped to 0.15. Found: ${g.tint}`);
+                        assert(g.timeOfDay === 'NIGHT', `Valid timeOfDay saved. Found: ${g.timeOfDay}`);
+                        assert(g.spareTire === false, "Accessory boolean persisted.");
+
+                        const g2 = updateGarageProfile({ timeOfDay: 'INVALID_TIME' });
+                        assert(g2.timeOfDay === PROFILE_DEFAULTS.garage.timeOfDay, "Invalid timeOfDay falls back to default.");
+
+                        resetProfile();
+                        const def = getProfile().garage;
+                        assert(def.paintIndex === 0 && def.timeOfDay === 'DAY', "resetProfile restores garage defaults.");
+                    } finally {
+                        resetProfile();
+                        updateGarageProfile(prev.garage);
+                        recordRunStats({ isTimeTrial: true, score: prev.records.bestTimeTrialScore, distanceM: prev.records.bestDistanceM, topSpeedKmh: prev.records.bestTopSpeedKmh });
+                        recordRunStats({ isTimeTrial: false, score: prev.records.bestFreeRoamScore });
+                    }
+                }
+            },
+            {
+                id: 'high_score_records_contract_test',
+                name: 'High Score & Personal Best Records',
+                desc: 'Contract: recordRunStats updates records only when strictly beaten and returns accurate newBest flags.',
+                run: () => {
+                    const prev = getProfile();
+                    try {
+                        resetProfile();
+                        const first = recordRunStats({ isTimeTrial: true, score: 1200, distanceM: 850, topSpeedKmh: 195 });
+                        assert(first.newBestScore && first.newBestDistance && first.newBestSpeed, "First run sets all three personal bests.");
+                        assert(first.records.bestTimeTrialScore === 1200, "Time Trial best recorded.");
+
+                        const lower = recordRunStats({ isTimeTrial: true, score: 900, distanceM: 400, topSpeedKmh: 160 });
+                        assert(!lower.newBestScore && !lower.newBestDistance && !lower.newBestSpeed, "Lower run does not flag new best.");
+                        assert(lower.records.bestTimeTrialScore === 1200, "Lower run does not overwrite existing best.");
+
+                        const roam = recordRunStats({ isTimeTrial: false, score: 2500, distanceM: 1200, topSpeedKmh: 218 });
+                        assert(roam.newBestScore && roam.records.bestFreeRoamScore === 2500, "Free Roam best tracked separately.");
+                        assert(roam.records.bestTimeTrialScore === 1200, "Time Trial best untouched by Free Roam.");
+                    } finally {
+                        resetProfile();
+                        updateGarageProfile(prev.garage);
+                        recordRunStats({ isTimeTrial: true, score: prev.records.bestTimeTrialScore, distanceM: prev.records.bestDistanceM, topSpeedKmh: prev.records.bestTopSpeedKmh });
+                        recordRunStats({ isTimeTrial: false, score: prev.records.bestFreeRoamScore });
+                    }
+                }
+            },
+            {
+                id: 'exhaust_flame_lifecycle_test',
+                name: 'Exhaust Flame Spawn & Decay Lifecycle',
+                desc: 'Contract: spawnExhaustFlame spawns active flame particles and updateParticles removes them cleanly within 0.25s.',
+                run: () => {
+                    const before = getActiveParticleCounts().flames;
+                    spawnExhaustFlame(new THREE.Vector3(-2.2, 0.27, -0.46), new THREE.Vector3(-1, 0, 0), true);
+                    const during = getActiveParticleCounts().flames;
+                    assert(during > before, `Exhaust flames spawned (${before} -> ${during}).`);
+
+                    for (let i = 0; i < 6; i++) updateParticles(0.05);
+                    const after = getActiveParticleCounts().flames;
+                    assert(after === 0, `Exhaust flames decayed cleanly to 0. Found: ${after}`);
+                }
+            },
+            {
+                id: 'audio_v6_synth_contract_test',
+                name: 'V6 Engine & Rev Audio Synth',
+                desc: 'Contract: startEngineSound starts synth, updateEngineSound scales pitch from idle to redline + boost, and stopEngineSound cleanly shuts down.',
+                run: () => {
+                    startEngineSound();
+                    const started = getAudioDebugState();
+                    assert(started.running === true, "V6 engine synth running after startEngineSound.");
+
+                    updateEngineSound(0.14, 0.1, false, 0);
+                    const idleHz = getAudioDebugState().pitchHz;
+                    updateEngineSound(0.95, 1.0, false, 0);
+                    const revHz = getAudioDebugState().pitchHz;
+                    updateEngineSound(0.95, 1.0, true, 0);
+                    const boostHz = getAudioDebugState().pitchHz;
+
+                    assert(revHz > idleHz + 120, `Redline pitch scales up cleanly (idle ${idleHz.toFixed(1)}Hz -> rev ${revHz.toFixed(1)}Hz).`);
+                    assert(boostHz > revHz, `Boost raises pitch above normal redline (${revHz.toFixed(1)}Hz -> ${boostHz.toFixed(1)}Hz).`);
+
+                    playExhaustPop(1.0);
+                    stopEngineSound();
+                    assert(getAudioDebugState().running === false, "V6 engine synth stopped cleanly.");
                 }
             }
         ];

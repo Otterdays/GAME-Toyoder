@@ -20,7 +20,14 @@ export const game = {
     timeTrial: false,
     timeTrialActive: false,
     timeRemaining: TIME_TRIAL_SECONDS,
-    hazards: false
+    hazards: false,
+    garageRevActive: false,
+    garageRevBlipTimer: 0,
+    garageRevRpm: 0.14,
+    runDistanceM: 0,
+    runTopSpeedKmh: 0,
+    nearMissStreak: 0,
+    nearMissStreakTimer: 0
 };
 
 export const isDriving = () => game.mode === MODES.DRIVE;

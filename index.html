@@ -172,6 +172,8 @@
             top: 30px;
             right: 30px;
             width: 320px;
+            max-height: calc(100vh - 60px);
+            overflow-y: auto;
             padding: 24px;
             display: none;
             z-index: 10;
@@ -520,6 +522,71 @@
             pointer-events: none;
             display: none;
         }
+
+        .menu-records {
+            display: none;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .rec-card {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 8px;
+            padding: 8px 6px;
+        }
+
+        .rec-label {
+            font-size: 9px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.45);
+            margin-bottom: 3px;
+        }
+
+        .rec-val {
+            font-family: var(--font-hud);
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--accent-cyan);
+        }
+
+        .new-best-badge {
+            display: none;
+            padding: 4px 12px;
+            margin-bottom: 12px;
+            border-radius: 999px;
+            background: rgba(0, 255, 204, 0.16);
+            border: 1px solid var(--accent-cyan);
+            color: var(--accent-cyan);
+            font-family: var(--font-hud);
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+        }
+
+        .gameover-stats {
+            display: flex;
+            justify-content: center;
+            gap: 18px;
+            margin-bottom: 22px;
+            font-family: var(--font-hud);
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.78);
+        }
+
+        .timer-urgent {
+            color: #ff2244 !important;
+            animation: urgentPulse 0.45s ease-in-out alternate infinite;
+        }
+
+        @keyframes urgentPulse {
+            0% { transform: scale(1); text-shadow: 0 0 8px rgba(255, 34, 68, 0.6); }
+            100% { transform: scale(1.1); text-shadow: 0 0 18px rgba(255, 34, 68, 1); }
+        }
     </style>
 </head>
 <body>
@@ -535,6 +602,7 @@
         <div class="glass-panel status-badge" style="color: var(--accent-cyan);">⚡ CAM: <span id="camBadge">Chase</span></div>
         <div class="glass-panel status-badge" style="color: #ffaa00;">🌅 VIBE: <span id="timeBadge">Sunny Day</span></div>
         <div class="glass-panel status-badge" style="color: var(--accent-pink);">🔥 SCORE: <span id="scoreVal">0</span></div>
+        <div class="glass-panel status-badge" style="color: #9ae6ff;">🛣️ DIST: <span id="distanceVal">0.00 km</span></div>
     </div>
 
     <!-- Live Performance Countdown for Time Trial -->
@@ -555,6 +623,20 @@
         <button id="driveBtn" class="menu-btn" aria-label="Enter Drive Mode">🛣️ Free Roam Highway</button>
         <button id="timeTrialBtn" class="menu-btn" aria-label="Enter Time Trial" style="background: linear-gradient(135deg, #ff007f, #b30059); border-color: var(--accent-pink);">🏁 Traffic Time Trial</button>
         <button id="menuSettingsBtn" class="menu-btn" aria-label="Open Settings">⚙️ Settings</button>
+        <div id="menuRecords" class="menu-records" aria-label="Personal Bests">
+            <div class="rec-card">
+                <div class="rec-label">Best Trial</div>
+                <div id="recTrialVal" class="rec-val">0</div>
+            </div>
+            <div class="rec-card">
+                <div class="rec-label">Best Roam</div>
+                <div id="recRoamVal" class="rec-val">0</div>
+            </div>
+            <div class="rec-card">
+                <div class="rec-label">Top Speed</div>
+                <div id="recSpeedVal" class="rec-val">0 km/h</div>
+            </div>
+        </div>
     </div>
 
     <!-- Live Performance Dashboard HUD -->
@@ -651,6 +733,7 @@
         </div>
 
         <div class="control-row" style="margin-top: 15px;">
+            <button id="revEngineBtn" class="custom-btn" aria-pressed="false" style="border-color: var(--accent-orange); color: #ffaa66;">🔥 Hold to Rev V6 Engine</button>
             <button id="timeBtn" class="custom-btn" data-time="DAY" style="border-color: var(--accent-cyan);">🌅 Vibe: Sunny Day</button>
             <button id="radioBtn" class="custom-btn" style="margin-bottom: 0;">📻 Radio: OFF</button>
         </div>
@@ -661,9 +744,14 @@
     <!-- Time Trial Game Over Overlay -->
     <div id="gameOverPanel" class="glass-panel" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 40px; text-align: center; min-width: 320px; z-index: 1000; display: none;">
         <h2 style="color: var(--accent-pink); font-size: 26px; font-weight: 800; margin-bottom: 10px; font-family: var(--font-hud);">TIME OUT!</h2>
-        <p style="font-size: 14px; color: rgba(255,255,255,0.7); margin-bottom: 20px;">Your run has concluded.</p>
+        <div id="newBestBadge" class="new-best-badge">★ NEW PERSONAL BEST ★</div>
+        <p style="font-size: 14px; color: rgba(255,255,255,0.7); margin-bottom: 16px;">Your run has concluded.</p>
         <div style="font-size: 11px; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 5px;">Final Score</div>
-        <div id="finalScoreVal" style="font-size: 36px; font-weight: 800; color: var(--accent-cyan); font-family: var(--font-hud); margin-bottom: 25px;">0</div>
+        <div id="finalScoreVal" style="font-size: 36px; font-weight: 800; color: var(--accent-cyan); font-family: var(--font-hud); margin-bottom: 12px;">0</div>
+        <div class="gameover-stats">
+            <span>🛣️ <strong id="finalDistVal">0.00 km</strong></span>
+            <span>⚡ <strong id="finalSpeedVal">0 km/h</strong></span>
+        </div>
         <button id="retryTrialBtn" class="menu-btn" style="background: linear-gradient(135deg, #00ffcc, #00b38f); color: #000;">🔄 Play Again</button>
         <button id="exitTrialBtn" class="menu-btn">🚪 Return to Menu</button>
     </div>

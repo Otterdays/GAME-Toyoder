@@ -11,9 +11,10 @@ import { clearSkidmarks } from '../particles.js';
 import { startEngineSound, stopEngineSound, setScreech } from '../audio.js';
 import { resetPhysics, resetDriftScore, driftScore } from '../physics.js';
 import { clearAllEnvironment, initTraffic, setShowroomVisible } from '../environment.js';
-import { updateHUDScore } from '../ui.js';
+import { updateHUDScore, updateDistanceHUD, refreshMenuRecords } from '../ui.js';
 import { clearInputs } from '../core/input.js';
 import { game, MODES, TIME_TRIAL_SECONDS } from '../core/state.js';
+import { recordRunStats } from '../core/saveLoad.js';
 import { closeSettings, isSettingsOpen } from '../ui/settingsPanel.js';
 import { showPauseMenu } from '../ui/pauseMenu.js';
 import {
@@ -44,10 +45,25 @@ function setPanels(p) {
     $('gameOverPanel').style.display = 'none';
 }
 
+function persistActiveRun() {
+    if (game.mode !== MODES.DRIVE) return;
+    if (driftScore <= 0 && game.runDistanceM < 5) return;
+    recordRunStats({
+        isTimeTrial: game.timeTrial,
+        score: driftScore,
+        distanceM: game.runDistanceM,
+        topSpeedKmh: game.runTopSpeedKmh
+    });
+}
+
 function leaveDrive() {
+    persistActiveRun();
     blurActiveControl();
     clearInputs();
     game.paused = false;
+    game.garageRevActive = false;
+    game.garageRevBlipTimer = 0;
+    game.garageRevRpm = 0.14;
     showPauseMenu(false);
     game.timeTrial = false;
     game.timeTrialActive = false;
@@ -92,8 +108,15 @@ export function enterDriveMode(isTimeTrial = false) {
     game.timeTrial = isTimeTrial;
     game.timeTrialActive = isTimeTrial;
     game.timeRemaining = TIME_TRIAL_SECONDS;
+    game.runDistanceM = 0;
+    game.runTopSpeedKmh = 0;
+    game.nearMissStreak = 0;
+    game.nearMissStreakTimer = 0;
     setPanels({ hud: true, timer: isTimeTrial });
-    $('trialTimerVal').textContent = TIME_TRIAL_SECONDS.toFixed(1) + 's';
+    const timerEl = $('trialTimerVal');
+    timerEl.textContent = TIME_TRIAL_SECONDS.toFixed(1) + 's';
+    timerEl.classList.remove('timer-urgent');
+    updateDistanceHUD(0);
 
     orbitControls.enabled = false;
     resetCameraMode();
@@ -117,6 +140,7 @@ export function showMainMenu() {
     leaveDrive();
     game.mode = MODES.MENU;
     setPanels({ menu: true });
+    refreshMenuRecords();
     stageShowroom(45);
     orbitControls.enabled = false;
     camera.position.set(5.6, 2.3, 4.6);
@@ -124,6 +148,12 @@ export function showMainMenu() {
 }
 
 export function endTimeTrial() {
+    const result = recordRunStats({
+        isTimeTrial: true,
+        score: driftScore,
+        distanceM: game.runDistanceM,
+        topSpeedKmh: game.runTopSpeedKmh
+    });
     game.timeTrialActive = false;
     game.mode = MODES.GAME_OVER;
     clearInputs();
@@ -131,6 +161,12 @@ export function endTimeTrial() {
     setScreech(false);
     $('gameOverPanel').style.display = 'block';
     $('finalScoreVal').textContent = Math.floor(driftScore).toLocaleString();
+    const badge = $('newBestBadge');
+    if (badge) badge.style.display = result.newBestScore ? 'inline-block' : 'none';
+    const distEl = $('finalDistVal');
+    if (distEl) distEl.textContent = (game.runDistanceM / 1000).toFixed(2) + ' km';
+    const speedEl = $('finalSpeedVal');
+    if (speedEl) speedEl.textContent = `${game.runTopSpeedKmh} km/h`;
 }
 
 export function restartRun() {

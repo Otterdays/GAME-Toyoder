@@ -10,7 +10,7 @@ const MODE_ICONS = ['✨', '🌬️', '🔁', '🌈'];
 
 const hexCss = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
 
-function syncUnderglowControls() {
+export function syncUnderglowControls() {
     const cfg = UNDERGLOW_COLORS[activeUnderglowIndex];
     const on = activeUnderglowIndex !== 0;
     const swatch = document.getElementById('underglowSwatch');
@@ -24,14 +24,16 @@ function syncUnderglowControls() {
     modeBtn.textContent = `${MODE_ICONS[modeIdx] || '✨'} ${UNDERGLOW_MODES[modeIdx].name}`;
 }
 
-export function initUnderglowControls() {
+export function initUnderglowControls(onChange) {
     document.getElementById('underglowBtn').addEventListener('click', () => {
         setUnderglow(activeUnderglowIndex + 1);
         syncUnderglowControls();
+        onChange?.(activeUnderglowIndex, activeUnderglowMode);
     });
     document.getElementById('underglowModeBtn').addEventListener('click', () => {
         setUnderglowMode(activeUnderglowMode + 1);
         syncUnderglowControls();
+        onChange?.(activeUnderglowIndex, activeUnderglowMode);
     });
     syncUnderglowControls();
 }

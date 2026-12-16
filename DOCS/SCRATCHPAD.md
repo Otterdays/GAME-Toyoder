@@ -1,6 +1,19 @@
 <!-- PRESERVATION RULE: Never delete or replace content. Append or annotate only. -->
 # SCRATCHPAD
 
+## Latest Action Checkpoint (2026-12-16 — V6 Engine & Rev Audio Overhaul)
+- [x] Rebuilt V6 synth in `js/audio.js`: 3-oscillator harmonic stack (1× fundamental 56→266 Hz, 1.5× fifth detuned +6c, 2× octave for laptop speaker clarity), soft-clip `WaveShaperNode`, RPM-tracking bandpass intake noise roar, louder balanced gain (`0.18`→`0.40`), fixed `linearRampToValueAtTime` vs `setTargetAtTime` race, added `unlockAudio()` on first gesture.
+- [x] Added 0.42s minimum rev blip in `js/ui.js` & `js/core/gameLoop.js` so single click on `#revEngineBtn` or pressing `W`/`ArrowUp` in Garage delivers a full V6 rev + cabin tach jump + lift-off exhaust pop.
+- **Executed** (`http://localhost:5000/tests` + `http://localhost:5000/`): `tests.html` 26/26 → 27/27 (`audio_v6_synth_contract_test`), 0 console errors.
+
+## Latest Action Checkpoint (2026-12-16 — Persistence, Dual V6 Exhaust VFX/Audio, HUD Juice)
+- [x] Added `js/core/saveLoad.js` (`toyoder.profile.v1`): persists garage customization (paint, wheels, suspension, tint, accessories, underglow color/mode, time of day) and personal best records (`bestTimeTrialScore`, `bestFreeRoamScore`, `bestDistanceM`, `bestTopSpeedKmh`).
+- [x] Wired Main Menu Personal Bests strip (`#menuRecords`) and Time Trial Game Over summary (`#newBestBadge`, `#finalDistVal`, `#finalSpeedVal`) in `index.html`, `js/ui.js`, and `js/gameplay/modes.js`.
+- [x] Added dual-tailpipe V6 exhaust flames (`spawnExhaustFlame` in `js/particles.js`), V6 backfire pop audio (`playExhaustPop` in `js/audio.js`), world-aligned rear exhaust direction, and **Hold to Rev V6 Engine** button (`#revEngineBtn`) in Garage with torque rock + lift-off pop (`js/core/gameLoop.js`).
+- [x] Upgraded Drive HUD: live distance odometer (`#distanceVal`), 5s near-miss streak multiplier (up to 5x) with dynamic popup text, and `< 10s` red urgency pulse (`.timer-urgent`) on Time Trial clock (`js/gameplay/driveStep.js`).
+- [x] Added 3 contract tests in `tests.html`: `profile_persistence_contract_test`, `high_score_records_contract_test`, `exhaust_flame_lifecycle_test`.
+- **Executed** (`http://localhost:5000/tests` + `http://localhost:5000/`): `tests.html` 23/23 → 26/26 (0 failures, 0 console errors); verified paint persistence across reload, `#revEngineBtn`, V6 boost drive (224 km/h, 0.02 km odometer), and `#menuRecords` display.
+
 ## Latest Action Checkpoint (2026-11-28 — World Overhaul)
 - Split monolithic `js/environment.js` into `js/world/` domain modules (`materials.js`, `props.js`, `traffic.js`, `skyAndGarage.js`, `chunkManager.js`) behind a clean `js/environment.js` facade (matching `DOCS/ROADMAP.md`).
 - Added procedural CanvasTexture asphalt (grain + worn tire tracks + shoulder markings) and varied grass, gravel shoulders, detailed guardrails with posts & amber reflectors, alpine pines + broadleaf trees + boulders, overhead highway gantries with glowing signs, distant snow-capped mountain ridges, and night streetlamp ground light pools.

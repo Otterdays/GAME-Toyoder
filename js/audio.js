@@ -7,9 +7,14 @@
 
 let audioCtx = null;
 let engineOsc = null;
-let engineOsc2 = null; // Fifth harmonic for V6 character
+let engineOsc2 = null; // 1.5x fifth harmonic (V6 uneven-bank growl)
+let engineOsc3 = null; // 2.0x octave harmonic (midrange presence on laptop speakers)
+let intakeNoise = null;
+let intakeFilter = null;
+let intakeGain = null;
 let engineFilter = null;
 let engineGain = null;
+let lastEnginePitch = 0;
 
 let screechOsc = null;
 let screechFilter = null;
@@ -28,6 +33,16 @@ let radioStep = 0;
 
 const synthScale = [110.00, 130.81, 146.83, 164.81, 196.00, 220.00, 261.63, 293.66];
 
+function makeDriveCurve(amount = 18) {
+    const n = 256;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+        const x = (i * 2) / n - 1;
+        curve[i] = ((Math.PI + amount) * x) / (Math.PI + amount * Math.abs(x));
+    }
+    return curve;
+}
+
 function initContext() {
     if (!audioCtx) {
         const AudioCtor = window.AudioContext || window.webkitAudioContext;
@@ -39,42 +54,86 @@ function initContext() {
     }
 }
 
+/** Resume Web Audio on first user interaction so engine/rev never start muted. */
+export function unlockAudio() {
+    initContext();
+}
+
 /**
- * Initializes the dual-oscillator V6 engine synthesizer
+ * Initializes the multi-layer 3.5L V6 engine synthesizer (3 harmonics + intake roar)
  */
 export function startEngineSound() {
     initContext();
     if (!audioCtx || engineOsc) return;
+    const now = audioCtx.currentTime;
+
+    const shaper = audioCtx.createWaveShaper();
+    shaper.curve = makeDriveCurve(16);
+    shaper.oversample = '2x';
 
     engineFilter = audioCtx.createBiquadFilter();
     engineFilter.type = 'lowpass';
-    engineFilter.Q.setValueAtTime(2.2, audioCtx.currentTime);
-    engineFilter.frequency.setValueAtTime(190, audioCtx.currentTime);
+    engineFilter.Q.setValueAtTime(2.6, now);
+    engineFilter.frequency.setValueAtTime(340, now);
 
     engineGain = audioCtx.createGain();
-    engineGain.gain.setValueAtTime(0.0, audioCtx.currentTime);
+    engineGain.gain.setValueAtTime(0.001, now);
 
     engineOsc = audioCtx.createOscillator();
     engineOsc.type = 'sawtooth';
-    engineOsc.frequency.setValueAtTime(42, audioCtx.currentTime);
+    engineOsc.frequency.setValueAtTime(62, now);
 
     engineOsc2 = audioCtx.createOscillator();
-    engineOsc2.type = 'triangle';
-    engineOsc2.frequency.setValueAtTime(63, audioCtx.currentTime);
+    engineOsc2.type = 'sawtooth';
+    engineOsc2.detune.setValueAtTime(6, now);
+    engineOsc2.frequency.setValueAtTime(93, now);
+
+    engineOsc3 = audioCtx.createOscillator();
+    engineOsc3.type = 'triangle';
+    engineOsc3.frequency.setValueAtTime(124, now);
 
     const osc2Gain = audioCtx.createGain();
-    osc2Gain.gain.setValueAtTime(0.55, audioCtx.currentTime);
+    osc2Gain.gain.setValueAtTime(0.55, now);
+    const osc3Gain = audioCtx.createGain();
+    osc3Gain.gain.setValueAtTime(0.45, now);
 
-    engineOsc.connect(engineFilter);
+    // Looping intake / exhaust air roar
+    const bufLen = audioCtx.sampleRate;
+    const noiseBuf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+    intakeNoise = audioCtx.createBufferSource();
+    intakeNoise.buffer = noiseBuf;
+    intakeNoise.loop = true;
+
+    intakeFilter = audioCtx.createBiquadFilter();
+    intakeFilter.type = 'bandpass';
+    intakeFilter.Q.setValueAtTime(1.8, now);
+    intakeFilter.frequency.setValueAtTime(380, now);
+
+    intakeGain = audioCtx.createGain();
+    intakeGain.gain.setValueAtTime(0.02, now);
+
+    engineOsc.connect(shaper);
     engineOsc2.connect(osc2Gain);
-    osc2Gain.connect(engineFilter);
+    osc2Gain.connect(shaper);
+    engineOsc3.connect(osc3Gain);
+    osc3Gain.connect(shaper);
+    shaper.connect(engineFilter);
     engineFilter.connect(engineGain);
+
+    intakeNoise.connect(intakeFilter);
+    intakeFilter.connect(intakeGain);
+    intakeGain.connect(engineGain);
     engineGain.connect(audioCtx.destination);
 
-    engineOsc.start();
-    engineOsc2.start();
+    engineOsc.start(now);
+    engineOsc2.start(now);
+    engineOsc3.start(now);
+    intakeNoise.start(now);
 
-    engineGain.gain.linearRampToValueAtTime(0.16, audioCtx.currentTime + 0.25);
+    lastEnginePitch = 62;
+    engineGain.gain.setTargetAtTime(0.20, now, 0.08);
 }
 
 /**
@@ -82,18 +141,26 @@ export function startEngineSound() {
  */
 export function stopEngineSound() {
     if (!engineGain || !audioCtx) return;
+    const now = audioCtx.currentTime;
     const g = engineGain;
-    const o1 = engineOsc;
-    const o2 = engineOsc2;
+    const nodes = [engineOsc, engineOsc2, engineOsc3, intakeNoise];
     engineOsc = null;
     engineOsc2 = null;
+    engineOsc3 = null;
+    intakeNoise = null;
+    intakeFilter = null;
+    intakeGain = null;
     engineGain = null;
     engineFilter = null;
+    lastEnginePitch = 0;
 
-    g.gain.cancelScheduledValues(audioCtx.currentTime);
-    g.gain.linearRampToValueAtTime(0.0, audioCtx.currentTime + 0.18);
+    g.gain.cancelScheduledValues(now);
+    g.gain.setValueAtTime(Math.max(0.001, g.gain.value), now);
+    g.gain.linearRampToValueAtTime(0.0, now + 0.18);
     setTimeout(() => {
-        try { o1?.stop(); o2?.stop(); } catch (_) {}
+        for (const n of nodes) {
+            try { n?.stop(); } catch (_) {}
+        }
     }, 220);
 }
 
@@ -102,20 +169,38 @@ export function stopEngineSound() {
  */
 export function updateEngineSound(rpmRatio, loadRatio, isBoosting = false, shiftPulse = 0) {
     if (!audioCtx || !engineOsc || !engineGain) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
     const now = audioCtx.currentTime;
+    const rpm = Math.max(0, Math.min(1.15, rpmRatio));
+    const load = Math.max(0, Math.min(1.0, loadRatio));
 
     const shiftDip = 1.0 - shiftPulse * 0.14;
-    const pitch = (38 + rpmRatio * 105 + (isBoosting ? 18 : 0)) * shiftDip;
-    engineOsc.frequency.setTargetAtTime(pitch, now, 0.045);
-    if (engineOsc2) {
-        engineOsc2.frequency.setTargetAtTime(pitch * 1.5, now, 0.045);
+    const pitch = (56 + rpm * 210 + (isBoosting ? 28 : 0)) * shiftDip;
+    lastEnginePitch = pitch;
+
+    engineOsc.frequency.setTargetAtTime(pitch, now, 0.035);
+    if (engineOsc2) engineOsc2.frequency.setTargetAtTime(pitch * 1.5, now, 0.035);
+    if (engineOsc3) engineOsc3.frequency.setTargetAtTime(pitch * 2.0, now, 0.035);
+
+    const filterFreq = 260 + rpm * 1250 + load * 420 + (isBoosting ? 480 : 0);
+    engineFilter.frequency.setTargetAtTime(filterFreq, now, 0.045);
+
+    if (intakeFilter && intakeGain) {
+        intakeFilter.frequency.setTargetAtTime(320 + rpm * 1200, now, 0.05);
+        const airVol = 0.015 + load * 0.11 + (isBoosting ? 0.07 : 0);
+        intakeGain.gain.setTargetAtTime(airVol, now, 0.05);
     }
 
-    const filterFreq = 150 + rpmRatio * 480 + loadRatio * 160 + (isBoosting ? 240 : 0);
-    engineFilter.frequency.setTargetAtTime(filterFreq, now, 0.06);
+    const targetVol = 0.18 + load * 0.15 + rpm * 0.06 + (isBoosting ? 0.07 : 0);
+    engineGain.gain.setTargetAtTime(targetVol, now, 0.04);
+}
 
-    const targetVol = 0.10 + loadRatio * 0.10 + (isBoosting ? 0.05 : 0);
-    engineGain.gain.setTargetAtTime(targetVol, now, 0.05);
+export function getAudioDebugState() {
+    return {
+        running: Boolean(engineOsc),
+        contextState: audioCtx ? audioCtx.state : 'uninitialized',
+        pitchHz: lastEnginePitch
+    };
 }
 
 /**
@@ -208,6 +293,50 @@ export function playNearMissSound() {
         osc.start(start);
         osc.stop(start + 0.17);
     });
+}
+
+/**
+ * Short V6 exhaust backfire pop on high-RPM lift-off or garage rev peak
+ */
+export function playExhaustPop(intensity = 1.0) {
+    initContext();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const level = Math.max(0.3, Math.min(1.4, intensity));
+
+    // Punchy sub-thump
+    const osc = audioCtx.createOscillator();
+    const oscGain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(165 * level, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.075);
+    oscGain.gain.setValueAtTime(0.16 * level, now);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+    osc.connect(oscGain);
+    oscGain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.09);
+
+    // Filtered crackle burst
+    const len = Math.floor(audioCtx.sampleRate * 0.055);
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buf;
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(620, now);
+    bp.Q.setValueAtTime(1.6, now);
+    const nGain = audioCtx.createGain();
+    nGain.gain.setValueAtTime(0.14 * level, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    noise.connect(bp);
+    bp.connect(nGain);
+    nGain.connect(audioCtx.destination);
+    noise.start(now);
 }
 
 /**

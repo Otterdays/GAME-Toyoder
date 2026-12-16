@@ -9,6 +9,7 @@ import { scene } from './engine.js';
 // Particle collections
 const smokeParticles = [];
 const sparkParticles = [];
+const flameParticles = [];
 const skidmarks = [];
 
 const MAX_SKIDMARKS = 220; // Maintain performance
@@ -25,6 +26,22 @@ const sparkMaterial = new THREE.MeshBasicMaterial({
     color: 0xffaa44,
     transparent: true,
     opacity: 0.9
+});
+
+const flameGeometry = new THREE.SphereGeometry(0.11, 6, 6);
+const flameCoreMat = new THREE.MeshBasicMaterial({
+    color: 0x66eeff,
+    transparent: true,
+    opacity: 0.95,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+});
+const flameHotMat = new THREE.MeshBasicMaterial({
+    color: 0xff6611,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
 });
 
 const skidMaterial = new THREE.MeshBasicMaterial({
@@ -58,7 +75,7 @@ export function spawnSmoke(pos) {
 /**
  * Spawns a small, light exhaust puff from the tailpipe
  */
-export function spawnExhaustPuff(pos, revRatio) {
+export function spawnExhaustPuff(pos, revRatio, backwardDir = null) {
     const mesh = new THREE.Mesh(smokeGeometry, smokeMaterial.clone());
     mesh.position.copy(pos);
     scene.add(mesh);
@@ -66,16 +83,49 @@ export function spawnExhaustPuff(pos, revRatio) {
     const size = 0.35 + revRatio * 0.45;
     mesh.scale.set(size, size, size);
 
+    const speed = 1.2 + Math.random() * 0.8 + revRatio * 1.4;
+    const vx = backwardDir ? backwardDir.x * speed : -speed;
+    const vz = backwardDir ? backwardDir.z * speed : (Math.random() - 0.5) * 0.3;
+
     smokeParticles.push({
         mesh,
         life: 0.65, // Shorter lifetime
         vel: new THREE.Vector3(
-            -1.2 - Math.random() * 0.8, // Shoots out backwards (car drives along +X or relative heading)
-            0.2 + Math.random() * 0.4,   // Floats up
-            (Math.random() - 0.5) * 0.3
+            vx + (Math.random() - 0.5) * 0.25,
+            0.2 + Math.random() * 0.4,
+            vz + (Math.random() - 0.5) * 0.25
         ),
         scaleGrowth: 0.8 + revRatio * 0.8
     });
+}
+
+/**
+ * Spawns an additive V6 exhaust flame burst (boost jet or backfire pop)
+ */
+export function spawnExhaustFlame(pos, backwardDir = null, intense = false) {
+    const count = intense ? 2 : 1;
+    for (let i = 0; i < count; i++) {
+        const baseMat = (i === 0 && intense) ? flameCoreMat : flameHotMat;
+        const mesh = new THREE.Mesh(flameGeometry, baseMat.clone());
+        mesh.position.copy(pos);
+        const startScale = intense ? (0.85 + Math.random() * 0.4) : (0.55 + Math.random() * 0.3);
+        mesh.scale.set(startScale, startScale, startScale);
+        scene.add(mesh);
+
+        const speed = (intense ? 5.5 : 3.6) + Math.random() * 2.0;
+        const bx = backwardDir ? backwardDir.x : -1;
+        const bz = backwardDir ? backwardDir.z : 0;
+
+        flameParticles.push({
+            mesh,
+            life: 1.0,
+            vel: new THREE.Vector3(
+                bx * speed + (Math.random() - 0.5) * 0.4,
+                0.15 + Math.random() * 0.35,
+                bz * speed + (Math.random() - 0.5) * 0.4
+            )
+        });
+    }
 }
 
 /**
@@ -166,6 +216,32 @@ export function updateParticles(dt) {
             p.vel.z *= 0.97;
         }
     }
+
+    // 3. Exhaust Flames Update
+    for (let i = flameParticles.length - 1; i >= 0; i--) {
+        const p = flameParticles[i];
+        p.life -= dt * 6.5; // Snappy ~0.15s flash
+
+        if (p.life <= 0) {
+            scene.remove(p.mesh);
+            p.mesh.material.dispose();
+            flameParticles.splice(i, 1);
+        } else {
+            p.mesh.position.addScaledVector(p.vel, dt);
+            p.mesh.material.opacity = p.life * 0.95;
+            const s = Math.max(0.1, p.life * 1.15);
+            p.mesh.scale.set(s, s, s);
+        }
+    }
+}
+
+export function getActiveParticleCounts() {
+    return {
+        smoke: smokeParticles.length,
+        sparks: sparkParticles.length,
+        flames: flameParticles.length,
+        skidmarks: skidmarks.length
+    };
 }
 
 /**
