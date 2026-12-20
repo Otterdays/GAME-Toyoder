@@ -62,48 +62,171 @@
         #menu {
             position: fixed;
             top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            padding: 40px;
-            text-align: center;
-            min-width: 320px;
+            left: 44px;
+            transform: translateY(-50%);
+            width: 340px;
+            max-width: calc(100vw - 32px);
+            padding: 30px 28px 26px;
+            text-align: left;
+            background: rgba(8, 10, 16, 0.80);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-top: 2px solid rgba(0, 255, 204, 0.55);
+            border-radius: 12px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
             z-index: 100;
         }
 
+        .menu-header {
+            padding-bottom: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+            margin-bottom: 20px;
+        }
+
+        .menu-kicker {
+            font-family: var(--font-hud);
+            font-size: 10px;
+            letter-spacing: 2.4px;
+            color: var(--accent-cyan);
+            text-transform: uppercase;
+            margin-bottom: 6px;
+            opacity: 0.9;
+        }
+
         #menu h1 {
-            font-size: 32px;
+            font-size: 30px;
             font-weight: 800;
+            letter-spacing: 3px;
+            line-height: 1.05;
+            margin: 0;
+            color: #ffffff;
+            text-transform: uppercase;
+        }
+
+        #menu h1 span {
+            color: rgba(255, 255, 255, 0.45);
+            font-weight: 300;
+            margin-left: 6px;
+        }
+
+        .menu-section {
+            margin-bottom: 18px;
+        }
+
+        .menu-section:last-of-type {
+            margin-bottom: 0;
+        }
+
+        .menu-section-label {
+            font-family: var(--font-hud);
+            font-size: 10px;
             letter-spacing: 2px;
-            margin-bottom: 30px;
-            background: linear-gradient(135deg, #ffffff, var(--accent-cyan));
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            text-shadow: 0 4px 10px rgba(0, 255, 204, 0.15);
+            color: rgba(255, 255, 255, 0.42);
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        .menu-divider {
+            height: 1px;
+            background: rgba(255, 255, 255, 0.08);
+            margin: 16px 0;
         }
 
         .menu-btn {
-            display: block;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
             width: 100%;
-            padding: 14px;
-            margin: 12px 0;
-            background: linear-gradient(135deg, #1b1b3a, #111124);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            color: #ffffff;
-            border-radius: 8px;
-            font-size: 16px;
+            padding: 13px 16px;
+            margin: 8px 0;
+            background: rgba(255, 255, 255, 0.045);
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            border-left: 3px solid rgba(255, 255, 255, 0.22);
+            color: #f4f6fa;
+            border-radius: 6px;
+            font-family: var(--font-main);
+            font-size: 14px;
             font-weight: 600;
+            letter-spacing: 0.4px;
             cursor: pointer;
-            transition: all 0.25s ease;
+            transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
         }
 
         .menu-btn:hover {
-            border-color: var(--accent-cyan);
-            transform: translateY(-2px);
-            box-shadow: var(--shadow-glow);
+            background: rgba(255, 255, 255, 0.09);
+            border-color: rgba(255, 255, 255, 0.24);
+            border-left-color: var(--accent-cyan);
+            transform: translateX(3px);
         }
 
         .menu-btn:active {
-            transform: translateY(0);
+            transform: translateX(1px);
+        }
+
+        .menu-btn .btn-tag {
+            font-family: var(--font-hud);
+            font-size: 10px;
+            letter-spacing: 1.4px;
+            color: rgba(255, 255, 255, 0.45);
+            text-transform: uppercase;
+        }
+
+        .menu-btn-primary {
+            background: rgba(0, 255, 204, 0.09);
+            border-color: rgba(0, 255, 204, 0.28);
+            border-left-color: var(--accent-cyan);
+        }
+
+        .menu-btn-primary:hover {
+            background: rgba(0, 255, 204, 0.16);
+            border-color: rgba(0, 255, 204, 0.55);
+            border-left-color: var(--accent-cyan);
+        }
+
+        .menu-btn-primary .btn-tag {
+            color: var(--accent-cyan);
+        }
+
+        .menu-btn-trial {
+            background: rgba(255, 0, 127, 0.11);
+            border-color: rgba(255, 0, 127, 0.30);
+            border-left-color: var(--accent-pink);
+        }
+
+        .menu-btn-trial:hover {
+            background: rgba(255, 0, 127, 0.20);
+            border-color: rgba(255, 0, 127, 0.60);
+            border-left-color: var(--accent-pink);
+        }
+
+        .menu-btn-trial .btn-tag {
+            color: #ff6aa8;
+        }
+
+        .menu-btn-ghost {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            border-left: 1px solid rgba(255, 255, 255, 0.10);
+            color: rgba(255, 255, 255, 0.72);
+            padding: 10px 14px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .menu-btn-ghost:hover {
+            background: rgba(255, 255, 255, 0.06);
+            color: #ffffff;
+            border-left-color: rgba(255, 255, 255, 0.28);
+            transform: none;
+        }
+
+        @media (max-width: 720px) {
+            #menu {
+                left: 50%;
+                transform: translate(-50%, -50%);
+                width: calc(100vw - 32px);
+            }
         }
 
         /* ─── HUD Drive Interface ─────────────────────────────────────────── */
@@ -528,23 +651,25 @@
             grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 8px;
             margin-top: 18px;
-            padding-top: 14px;
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.10);
         }
 
         .rec-card {
-            background: rgba(255, 255, 255, 0.04);
+            background: rgba(255, 255, 255, 0.035);
             border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 8px;
-            padding: 8px 6px;
+            border-radius: 6px;
+            padding: 9px 8px;
+            text-align: left;
         }
 
         .rec-label {
+            font-family: var(--font-hud);
             font-size: 9px;
             letter-spacing: 1px;
             text-transform: uppercase;
-            color: rgba(255, 255, 255, 0.45);
-            margin-bottom: 3px;
+            color: rgba(255, 255, 255, 0.42);
+            margin-bottom: 4px;
         }
 
         .rec-val {
@@ -552,6 +677,7 @@
             font-size: 13px;
             font-weight: 800;
             color: var(--accent-cyan);
+            font-variant-numeric: tabular-nums;
         }
 
         .new-best-badge {
@@ -618,11 +744,42 @@
 
     <!-- Main Navigation Menu -->
     <div id="menu" class="glass-panel">
-        <h1>TOYODER RAV4</h1>
-        <button id="sceneBtn" class="menu-btn" aria-label="Enter View Mode">🔧 View Garage & Tuning</button>
-        <button id="driveBtn" class="menu-btn" aria-label="Enter Drive Mode">🛣️ Free Roam Highway</button>
-        <button id="timeTrialBtn" class="menu-btn" aria-label="Enter Time Trial" style="background: linear-gradient(135deg, #ff007f, #b30059); border-color: var(--accent-pink);">🏁 Traffic Time Trial</button>
-        <button id="menuSettingsBtn" class="menu-btn" aria-label="Open Settings">⚙️ Settings</button>
+        <div class="menu-header">
+            <div class="menu-kicker">2012 &bull; 3.5L V6 Limited</div>
+            <h1>TOYODER<span>RAV4</span></h1>
+        </div>
+
+        <div class="menu-section">
+            <div class="menu-section-label">Drive</div>
+            <button id="driveBtn" class="menu-btn menu-btn-primary" aria-label="Enter Drive Mode">
+                <span>Free Roam Highway</span>
+                <span class="btn-tag">Open</span>
+            </button>
+            <button id="timeTrialBtn" class="menu-btn menu-btn-trial" aria-label="Enter Time Trial">
+                <span>Traffic Time Trial</span>
+                <span class="btn-tag">45s</span>
+            </button>
+        </div>
+
+        <div class="menu-divider"></div>
+
+        <div class="menu-section">
+            <div class="menu-section-label">Showroom</div>
+            <button id="sceneBtn" class="menu-btn" aria-label="Enter View Mode">
+                <span>Garage &amp; Tuning</span>
+                <span class="btn-tag">Custom</span>
+            </button>
+        </div>
+
+        <div class="menu-divider"></div>
+
+        <div class="menu-section">
+            <button id="menuSettingsBtn" class="menu-btn menu-btn-ghost" aria-label="Open Settings">
+                <span>Settings</span>
+                <span class="btn-tag">Video</span>
+            </button>
+        </div>
+
         <div id="menuRecords" class="menu-records" aria-label="Personal Bests">
             <div class="rec-card">
                 <div class="rec-label">Best Trial</div>
@@ -686,7 +843,7 @@
         <div class="control-row">
             <label>Suspension Height</label>
             <div class="slider-wrap">
-                <input id="suspensionSlider" type="range" min="-0.15" max="0.15" step="0.01" value="0.0" aria-label="Adjust Suspension Height">
+                <input id="suspensionSlider" type="range" min="-0.15" max="0.15" step="0.01" value="0.11" aria-label="Adjust Suspension Height">
             </div>
         </div>
 

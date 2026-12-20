@@ -12,7 +12,7 @@ export const PROFILE_DEFAULTS = Object.freeze({
     garage: Object.freeze({
         paintIndex: 0,
         wheelStyle: 0,
-        suspension: 0,
+        suspension: 0.11,
         tint: 0.55,
         spareTire: true,
         roofRack: true,

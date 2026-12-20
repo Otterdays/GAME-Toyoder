@@ -114,7 +114,10 @@ function addSpokeRim(styleGroup, count, mat, outerR, spokeWidth, sideSign) {
 const std = (color, metalness, roughness) => new THREE.MeshStandardMaterial({
     color, metalness, roughness
 });
-const barrelMat = std(0x55595f, 0.7, 0.5);
+const barrelMat = new THREE.MeshStandardMaterial({
+    color: 0x3b3f46, metalness: 0.7, roughness: 0.52, side: THREE.DoubleSide
+});
+const backingMat = std(0x1b1d22, 0.4, 0.75);
 const capMat = std(0x2a2d33, 0.6, 0.35);
 const rotorMat = std(0x8a8e96, 0.75, 0.35);
 const caliperMat = std(0x444852, 0.5, 0.45);
@@ -125,7 +128,14 @@ const offRoadRimMat = std(0x4e525a, 0.65, 0.42);
 function createWheel(sideSign) {
     const wg = new THREE.Group();
 
-    // Non-spinning brake rotor + caliper behind rim face
+    // Non-spinning brake rotor + dust shield + caliper behind rim face
+    const dustShield = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.196, 0.196, 0.008, 36), backingMat
+    );
+    dustShield.rotation.x = Math.PI / 2;
+    dustShield.position.z = -sideSign * 0.024;
+    wg.add(dustShield);
+
     const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.024, 40), rotorMat);
     rotor.rotation.x = Math.PI / 2;
     rotor.position.z = sideSign * 0.015;

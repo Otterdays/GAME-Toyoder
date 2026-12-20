@@ -6,10 +6,10 @@
 
 import { AXLE_F, AXLE_R, ARCH_R, SILL_Y, lowerSection } from './spec.js';
 
-const ARCH_CLEAR = 0.07;
-const SILL_TUCK = 0.07;
-const STRIP_DROP = 0.03;
-const BUMPER_TUCK = 0.12;
+const ARCH_CLEAR = 0.09;
+const SILL_TUCK = 0.11;
+const STRIP_DROP = -0.004;
+const BUMPER_TUCK = 0.14;
 
 export function buildRav4UnderglowLayout() {
     const sec = lowerSection(SILL_Y);
@@ -31,7 +31,7 @@ export function buildRav4UnderglowLayout() {
         falloff: 0.42,
         spread: 1.5,
         groundY: 0.004,
-        stripRadius: 0.011,
+        stripRadius: 0.009,
         strips: [
             { from: [sideFrom, stripY, sideZ], to: [sideTo, stripY, sideZ] },
             { from: [sideFrom, stripY, -sideZ], to: [sideTo, stripY, -sideZ] },

@@ -141,10 +141,10 @@ export function showMainMenu() {
     game.mode = MODES.MENU;
     setPanels({ menu: true });
     refreshMenuRecords();
-    stageShowroom(45);
+    stageShowroom(40);
     orbitControls.enabled = false;
-    camera.position.set(5.6, 2.3, 4.6);
-    camera.lookAt(new THREE.Vector3(0, 0.85, 0));
+    camera.position.set(5.8, 1.55, 5.2);
+    camera.lookAt(new THREE.Vector3(-0.9, 0.82, 0.2));
 }
 
 export function endTimeTrial() {
