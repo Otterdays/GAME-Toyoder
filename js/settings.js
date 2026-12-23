@@ -20,10 +20,16 @@ export const SCENERY_LEVELS = {
     high: { label: 'High', density: 1.0 }
 };
 
+export const WEATHER_MODES = {
+    dry: { label: 'Dry' },
+    rain: { label: 'Rain' }
+};
+
 export const DEFAULTS = Object.freeze({
     viewDistance: 'far',
     fog: 30,            // percent of the time-of-day base fog density
     scenery: 'high',
+    weather: 'dry',
     shadows: true,
     renderScale: 100,   // percent of device pixel ratio (capped at 2)
     showFps: false
@@ -37,6 +43,7 @@ function sanitize(raw) {
     if (!raw || typeof raw !== 'object') return s;
     if (VIEW_DISTANCES[raw.viewDistance]) s.viewDistance = raw.viewDistance;
     if (SCENERY_LEVELS[raw.scenery]) s.scenery = raw.scenery;
+    if (WEATHER_MODES[raw.weather]) s.weather = raw.weather;
     if (Number.isFinite(raw.fog)) s.fog = Math.min(100, Math.max(0, raw.fog));
     if (Number.isFinite(raw.renderScale)) {
         s.renderScale = Math.min(100, Math.max(50, raw.renderScale));

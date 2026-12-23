@@ -20,6 +20,11 @@ let screechOsc = null;
 let screechFilter = null;
 let screechGain = null;
 
+// Ambient rain bed nodes
+let rainNoise = null;
+let rainFilter = null;
+let rainGain = null;
+
 // Horn nodes
 let hornGain = null;
 let hornOsc1 = null;
@@ -248,6 +253,64 @@ export function setScreech(active, intensity = 1.0) {
     screechGain.gain.setTargetAtTime(0.025 + clamped * 0.035, now, 0.04);
     screechOsc.frequency.setTargetAtTime(760 + clamped * 220, now, 0.05);
     screechFilter.frequency.setTargetAtTime(880 + clamped * 320, now, 0.05);
+}
+
+/**
+ * Start/stop or modulate soft procedural rain ambience (louder with highway speed)
+ */
+export function setRainAmbience(active, intensity = 0.5) {
+    if (!active) {
+        if (!rainNoise || !audioCtx) return;
+        const g = rainGain;
+        const n = rainNoise;
+        rainNoise = null;
+        rainFilter = null;
+        rainGain = null;
+        const now = audioCtx.currentTime;
+        g.gain.cancelScheduledValues(now);
+        g.gain.setValueAtTime(Math.max(0.001, g.gain.value), now);
+        g.gain.linearRampToValueAtTime(0.0, now + 0.25);
+        setTimeout(() => {
+            try { n.stop(); } catch (_) {}
+        }, 280);
+        return;
+    }
+
+    initContext();
+    if (!audioCtx || audioCtx.state === 'suspended') return;
+    const level = Math.max(0.2, Math.min(1.0, intensity));
+
+    if (!rainNoise) {
+        const len = audioCtx.sampleRate * 2;
+        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+            const white = Math.random() * 2 - 1;
+            last = (last + 0.04 * white) / 1.04;
+            data[i] = last * 2.2 + white * 0.16;
+        }
+        rainNoise = audioCtx.createBufferSource();
+        rainNoise.buffer = buf;
+        rainNoise.loop = true;
+
+        rainFilter = audioCtx.createBiquadFilter();
+        rainFilter.type = 'bandpass';
+        rainFilter.Q.setValueAtTime(0.65, audioCtx.currentTime);
+        rainFilter.frequency.setValueAtTime(1100, audioCtx.currentTime);
+
+        rainGain = audioCtx.createGain();
+        rainGain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+
+        rainNoise.connect(rainFilter);
+        rainFilter.connect(rainGain);
+        rainGain.connect(audioCtx.destination);
+        rainNoise.start();
+    }
+
+    const now = audioCtx.currentTime;
+    rainGain.gain.setTargetAtTime(0.025 + level * 0.04, now, 0.15);
+    rainFilter.frequency.setTargetAtTime(950 + level * 650, now, 0.15);
 }
 
 /**

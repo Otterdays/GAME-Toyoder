@@ -15,6 +15,7 @@ import { initUnderglowControls, syncUnderglowControls } from './ui/underglowCont
 import { setTimeOfDay, getTimeModeName } from './engine.js';
 import { toggleRadio, startEngineSound, stopEngineSound } from './audio.js';
 import { getProfile, updateGarageProfile } from './core/saveLoad.js';
+import { getSettings, updateSettings } from './settings.js';
 import { game } from './core/state.js';
 
 // Elements Cache
@@ -176,6 +177,15 @@ export function initUI(onEnterDrive, onEnterView, onEnterTimeTrial, onExitToMenu
         const nextIdx = (TIME_ORDER.indexOf(current) + 1) % TIME_ORDER.length;
         applyTimeOfDay(TIME_ORDER[nextIdx]);
     });
+
+    // 6. Weather Toggle (Dry / Rain)
+    const weatherBtn = document.getElementById('weatherBtn');
+    if (weatherBtn) {
+        weatherBtn.addEventListener('click', () => {
+            const next = getSettings().weather === 'rain' ? 'dry' : 'rain';
+            updateSettings({ weather: next });
+        });
+    }
 
     restoreGarageProfile();
     refreshMenuRecords();

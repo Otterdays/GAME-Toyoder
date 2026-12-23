@@ -51,6 +51,36 @@ const skidMaterial = new THREE.MeshBasicMaterial({
     depthWrite: false
 });
 
+const sprayMaterial = new THREE.MeshBasicMaterial({
+    color: 0xd0e6fa,
+    transparent: true,
+    opacity: 0.28,
+    depthWrite: false
+});
+
+/**
+ * Spawns cool misty tire water spray behind wheels on wet asphalt
+ */
+export function spawnWaterSpray(pos, speedRatio = 0.5) {
+    const mesh = new THREE.Mesh(smokeGeometry, sprayMaterial.clone());
+    mesh.position.copy(pos);
+    mesh.position.y = 0.14;
+    const startScale = 0.45 + speedRatio * 0.45;
+    mesh.scale.set(startScale, startScale, startScale);
+    scene.add(mesh);
+
+    smokeParticles.push({
+        mesh,
+        life: 0.42,
+        vel: new THREE.Vector3(
+            (Math.random() - 0.5) * 0.65,
+            0.35 + speedRatio * 0.75 + Math.random() * 0.35,
+            (Math.random() - 0.5) * 0.65
+        ),
+        scaleGrowth: 1.1 + speedRatio * 1.1
+    });
+}
+
 /**
  * Spawns tire smoke at a specific wheel position
  */

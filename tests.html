@@ -336,7 +336,7 @@
 
     <!-- Unit testing driver module -->
     <script type="module">
-        import { stepPhysics, resetPhysics, carSpeed, driftActive, currentGear, currentRpm } from './js/physics.js';
+        import { stepPhysics, resetPhysics, carSpeed, driftActive, currentGear, currentRpm, setWetRoad, isWetRoad, slideAngle } from './js/physics.js';
         import { scene, camera, renderer, orbitControls } from './js/engine.js';
         import { buildCar, setPaint, setSuspension, setWindowTint, toggleAccessories, toggleLeftDoor, toggleRightDoor, toggleBackDoor, activeWheelStyle, activeUnderglowIndex, setWheelStyle, setUnderglow, animateDoors, closeAllDoors, toggleRearLeftDoor, toggleRearRightDoor, doorStateRL, doorStateRR, doorStateL, doorStateR, doorStateB, bodyGroup, wheelFL, wheelRL, updateCabinGauges, DRIVER_EYE } from './js/car.js';
         import { spareTireCoverObj, roofRackObj } from './js/vehicle/rav4/body.js';
@@ -349,8 +349,10 @@
         import { buildRav4UnderglowLayout } from './js/vehicle/rav4/underglowLayout.js';
         import { carGroup } from './js/vehicle/rav4/buildRav4.js';
         import { getProfile, updateGarageProfile, recordRunStats, resetProfile, PROFILE_DEFAULTS } from './js/core/saveLoad.js';
-        import { spawnExhaustFlame, updateParticles, getActiveParticleCounts } from './js/particles.js';
+        import { spawnExhaustFlame, spawnWaterSpray, updateParticles, getActiveParticleCounts } from './js/particles.js';
+        import { setRainActive, isRainActive, updateRain, getRainStats } from './js/vfx/rain.js';
         import { startEngineSound, updateEngineSound, stopEngineSound, playExhaustPop, getAudioDebugState } from './js/audio.js';
+        import { initTraffic, updateTraffic, clearTraffic, getTrafficSnapshot, MIN_LANE_GAP_M } from './js/environment.js';
         
         const logArea = document.getElementById('logArea');
         const testContainer = document.getElementById('testContainer');
@@ -1052,6 +1054,103 @@
                     playExhaustPop(1.0);
                     stopEngineSound();
                     assert(getAudioDebugState().running === false, "V6 engine synth stopped cleanly.");
+                }
+            },
+            {
+                id: 'traffic_spacing_and_variety_test',
+                name: 'AI Traffic Spacing, Variety & Wheel Spin',
+                desc: 'Contract: initTraffic spawns 5 vehicles across 3 body types with safe lane spacing, and updateTraffic advances positions and rotates wheels.',
+                run: () => {
+                    try {
+                        initTraffic(0);
+                        const initial = getTrafficSnapshot();
+                        assert(initial.length === 5, `Spawned 5 traffic cars. Found: ${initial.length}`);
+
+                        const types = new Set(initial.map(v => v.bodyType));
+                        assert(types.size === 3, `All 3 body types present (suv/sedan/pickup). Found: ${[...types].join(', ')}`);
+
+                        for (let i = 0; i < initial.length; i++) {
+                            for (let j = i + 1; j < initial.length; j++) {
+                                const sameLane = Math.abs(initial[i].x - initial[j].x) < 0.5;
+                                const dz = Math.abs(initial[i].z - initial[j].z);
+                                if (sameLane) {
+                                    assert(dz >= MIN_LANE_GAP_M, `Same-lane gap >= ${MIN_LANE_GAP_M}m. Found: ${dz.toFixed(1)}m`);
+                                }
+                            }
+                        }
+
+                        updateTraffic(new THREE.Vector3(0, 0, 0), 0.3, 0.5, true);
+                        const after = getTrafficSnapshot();
+                        assert(after[0].z > initial[0].z, 'Traffic advances down +Z highway.');
+                        assert(after[0].wheelAngle > initial[0].wheelAngle, 'Traffic wheels spin forward with speed.');
+                    } finally {
+                        clearTraffic();
+                    }
+                }
+            },
+            {
+                id: 'rain_weather_vfx_contract_test',
+                name: 'Rain Weather VFX Toggle & Update',
+                desc: 'Contract: setRainActive(true) makes the pooled rain volume visible, updateRain steps cleanly around anchor, and setRainActive(false) hides it.',
+                run: () => {
+                    const prev = isRainActive();
+                    try {
+                        setRainActive(true);
+                        assert(isRainActive() && getRainStats().visible, "Rain volume visible when active.");
+                        assert(getRainStats().dropCount > 100, "Pooled rain drop count populated.");
+                        updateRain(0.016, new THREE.Vector3(0, 0, 120), 0.45);
+                        setRainActive(false);
+                        assert(!isRainActive() && !getRainStats().visible, "Rain volume hidden when disabled.");
+                    } finally {
+                        setRainActive(prev);
+                    }
+                }
+            },
+            {
+                id: 'wet_road_physics_contract_test',
+                name: 'Wet Asphalt Braking & Drift Physics',
+                desc: 'Contract: wet road reduces brake deceleration (higher remaining speed after identical braking) and widens peak drift slip angle compared to dry.',
+                run: () => {
+                    const prevWet = isWetRoad();
+                    try {
+                        const runBrake = (wet) => {
+                            resetPhysics(0);
+                            setWetRoad(wet);
+                            for (let i = 0; i < 40; i++) stepPhysics({ throttle: 1 }, 1 / 60);
+                            for (let i = 0; i < 10; i++) stepPhysics({ brake: 1 }, 1 / 60);
+                            return carSpeed;
+                        };
+                        const dryAfterBrake = runBrake(false);
+                        const wetAfterBrake = runBrake(true);
+                        assert(wetAfterBrake > dryAfterBrake, `Wet braking leaves higher speed (dry ${dryAfterBrake.toFixed(3)} < wet ${wetAfterBrake.toFixed(3)}).`);
+
+                        const runDrift = (wet) => {
+                            resetPhysics(0);
+                            setWetRoad(wet);
+                            for (let i = 0; i < 35; i++) stepPhysics({ throttle: 1 }, 1 / 60);
+                            for (let i = 0; i < 20; i++) stepPhysics({ throttle: 0.8, steer: 1, handbrake: true }, 1 / 60);
+                            return Math.abs(slideAngle);
+                        };
+                        const drySlip = runDrift(false);
+                        const wetSlip = runDrift(true);
+                        assert(wetSlip > drySlip, `Wet drift reaches wider slip angle (dry ${drySlip.toFixed(3)} < wet ${wetSlip.toFixed(3)}).`);
+                    } finally {
+                        setWetRoad(prevWet);
+                        resetPhysics(0);
+                    }
+                }
+            },
+            {
+                id: 'water_spray_lifecycle_test',
+                name: 'Wet Tire Water Spray Lifecycle',
+                desc: 'Contract: spawnWaterSpray adds active particles that decay cleanly to 0 within 0.5s.',
+                run: () => {
+                    const before = getActiveParticleCounts().smoke;
+                    spawnWaterSpray(new THREE.Vector3(0, 0.2, 0), 0.7);
+                    const during = getActiveParticleCounts().smoke;
+                    assert(during > before, `Water spray spawned (${before} -> ${during}).`);
+                    for (let i = 0; i < 12; i++) updateParticles(0.05);
+                    assert(getActiveParticleCounts().smoke === 0, `Water spray decayed cleanly to 0.`);
                 }
             }
         ];

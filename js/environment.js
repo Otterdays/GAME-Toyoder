@@ -15,8 +15,10 @@ export {
 
 export { setBackdropReach } from './world/backdrop.js';
 
-export { bulbMat } from './world/materials.js';
-export { initTraffic, updateTraffic, clearTraffic } from './world/traffic.js';
+export { bulbMat, setRoadWetness } from './world/materials.js';
+export {
+    initTraffic, updateTraffic, clearTraffic, getTrafficSnapshot, MIN_LANE_GAP_M
+} from './world/traffic.js';
 export { setShowroomVisible, updateSky } from './world/skyAndGarage.js';
 
 import { clearAllEnvironment as clearChunks } from './world/chunkManager.js';

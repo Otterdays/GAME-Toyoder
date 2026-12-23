@@ -1,6 +1,22 @@
 <!-- PRESERVATION RULE: Never delete or replace content. Append or annotate only. -->
 # SCRATCHPAD
 
+## Latest Action Checkpoint (2026-12-23 — AI Highway Traffic Polish)
+- [x] Upgraded `js/world/traffic.js`: added 3rd vehicle silhouette (`pickup` alongside `suv` and `sedan`), front/rear dark bumpers, ground contact shadows, spinning wheels (`w.rotation.x`), additive night headlight beam pools controlled by `isNight`, and guaranteed non-overlapping lane spacing (`MIN_LANE_GAP_M = 28`, cross-lane stagger `14 m`).
+- [x] Re-exported `getTrafficSnapshot` and `MIN_LANE_GAP_M` from `js/environment.js`, and wired `getCurrentTimeKey() === 'NIGHT'` into `updateTraffic(...)` in `js/gameplay/driveStep.js`.
+- [x] Fixed >100-char line style debt in `js/world/traffic.js`.
+- [x] Added `traffic_spacing_and_variety_test` contract test in `tests.html`.
+- **Executed** (`http://localhost:5000/tests` + `http://localhost:5000/`): `tests.html` 27/27 → 31/31 (100%, 0 failures, 0 console errors; includes 3 concurrent rain/wet-road tests); Drive Mode verified 182 km/h / Gear 5 / `DIST: 0.06 km` / `SCORE: 150` with AI traffic rendered cleanly ahead.
+
+## Latest Action Checkpoint (2026-12-23 — Dynamic Rain Weather & Wet-Road Physics)
+- [x] Added pooled rain VFX (`js/vfx/rain.js`): 900 `LineSegments` rain streaks tracking the active anchor with speed-tilted streaking and zero per-frame allocations.
+- [x] Added wet-road physics (`setWetRoad`/`isWetRoad` in `js/physics.js`): 28% reduced brake bite, longer drift hold window (`0.44s`), wider slip angle, and gentler hydroplane drag.
+- [x] Added wet asphalt sheen (`setRoadWetness` in `js/world/materials.js` re-exported from `js/environment.js`), rear tire water spray (`spawnWaterSpray` in `js/particles.js`), rain atmosphere mist/dimming (`setWeatherRain` in `js/engine.js`), and procedural rain ambience audio (`setRainAmbience` in `js/audio.js`).
+- [x] Added persistent `weather` setting (`dry` | `rain`) in `js/settings.js`, segmented Weather control in `#settingsPanel`, and quick `#weatherBtn` toggle in Garage Tuning (`index.html`, `js/ui.js`, `js/ui/settingsPanel.js`).
+- [x] Added 3 contract tests in `tests.html`: `rain_weather_vfx_contract_test`, `wet_road_physics_contract_test`, `water_spray_lifecycle_test`.
+- **Executed** (`http://localhost:64532/tests` + `http://localhost:64532/`): `tests.html` 30/30 passed (0 failures, 0 console errors); verified Garage rain toggle and Drive Mode (162 km/h with rain streaks, wet asphalt reflections, and rear tire spray) via screenshot inspection.
+- Out-of-Scope Observation: `js/audio.js` is now ~508 lines (over the 400-line target) — splitting into `js/audio/` modules per `ROADMAP.md` Phase 1 is a good next refactor.
+
 ## Latest Action Checkpoint (2026-12-16 — V6 Engine & Rev Audio Overhaul)
 - [x] Rebuilt V6 synth in `js/audio.js`: 3-oscillator harmonic stack (1× fundamental 56→266 Hz, 1.5× fifth detuned +6c, 2× octave for laptop speaker clarity), soft-clip `WaveShaperNode`, RPM-tracking bandpass intake noise roar, louder balanced gain (`0.18`→`0.40`), fixed `linearRampToValueAtTime` vs `setTargetAtTime` race, added `unlockAudio()` on first gesture.
 - [x] Added 0.42s minimum rev blip in `js/ui.js` & `js/core/gameLoop.js` so single click on `#revEngineBtn` or pressing `W`/`ArrowUp` in Garage delivers a full V6 rev + cabin tach jump + lift-off exhaust pop.

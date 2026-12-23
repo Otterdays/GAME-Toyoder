@@ -8,8 +8,9 @@
 import { scene, camera, renderer, orbitControls, updateAtmosphere } from '../engine.js';
 import { animateDoors, updateHazards, updateUnderglow, updateCabinGauges } from '../car.js';
 import { updateParticles, spawnExhaustPuff, spawnExhaustFlame } from '../particles.js';
-import { updateEngineSound, playExhaustPop } from '../audio.js';
-import { currentRpm, boostActive } from '../physics.js';
+import { updateEngineSound, playExhaustPop, setRainAmbience } from '../audio.js';
+import { currentRpm, boostActive, carSpeed } from '../physics.js';
+import { updateRain, isRainActive } from '../vfx/rain.js';
 import { updateCones, updateSky } from '../environment.js';
 import { tickFps } from '../ui/settingsPanel.js';
 import { game, MODES } from './state.js';
@@ -122,6 +123,11 @@ function tick() {
     animateDoors(dt);
     updateAtmosphere(dt);
     updateSky(driving ? car.carGroup.position.z : 0, dt);
+    if (isRainActive()) {
+        updateRain(dt, car.carGroup.position, driving ? carSpeed : 0);
+        const rainLevel = driving ? Math.min(1.0, 0.45 + Math.abs(carSpeed) * 0.9) : 0.35;
+        setRainAmbience(true, rainLevel);
+    }
     if (game.hazards) updateHazards(totalTime);
     updateUnderglow(totalTime);
     updateExhaust(dt, driving);

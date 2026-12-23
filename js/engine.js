@@ -104,7 +104,7 @@ scene.fog = new THREE.FogExp2(0xffffff, 0.01);
 scene.fog.color = atmo.horizon;
 scene.background = atmo.horizon;
 
-const gfx = { fogScale: 0.3, streamDistance: 840 };
+const gfx = { fogScale: 0.3, streamDistance: 840, rain: false };
 let currentTimeKey = 'DAY';
 let target = null;
 const _c = new THREE.Color();
@@ -115,7 +115,12 @@ const NUM_KEYS = ['exponent', 'glowStrength', 'stars', 'cloudOpacity'];
 // even when the user drags the fog slider to 0.
 function effectiveFogDensity(base) {
     const floor = 1.75 / gfx.streamDistance;
-    return Math.max(base * gfx.fogScale, floor);
+    const rainBoost = gfx.rain ? 1.55 : 1.0;
+    return Math.max(base * gfx.fogScale * rainBoost, floor);
+}
+
+export function setWeatherRain(active) {
+    gfx.rain = Boolean(active);
 }
 
 const envCache = {};
@@ -169,10 +174,12 @@ export function updateAtmosphere(dt, snap = false) {
     for (const key of NUM_KEYS) atmo[key] += (s[key] - atmo[key]) * k;
     const fogTarget = effectiveFogDensity(target.fogDensity);
     scene.fog.density += (fogTarget - scene.fog.density) * k;
+    const rainDim = gfx.rain ? 0.72 : 1.0;
+    const rainSunDim = gfx.rain ? 0.48 : 1.0;
     ambientLight.color.lerp(_c.setHex(target.ambientColor), k);
-    ambientLight.intensity += (target.ambientIntensity - ambientLight.intensity) * k;
+    ambientLight.intensity += (target.ambientIntensity * rainDim - ambientLight.intensity) * k;
     sunLight.color.lerp(_c.setHex(target.sunColor), k);
-    sunLight.intensity += (target.sunIntensity - sunLight.intensity) * k;
+    sunLight.intensity += (target.sunIntensity * rainSunDim - sunLight.intensity) * k;
 }
 
 setTimeOfDay('DAY', true);

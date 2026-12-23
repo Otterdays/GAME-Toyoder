@@ -187,3 +187,12 @@ export const coneWhite = new THREE.MeshStandardMaterial({
     emissive: 0x333333,
     roughness: 0.35
 });
+
+/** Shift asphalt/shoulder sheen for wet rain driving. */
+export function setRoadWetness(isWet) {
+    roadMat.roughness = isWet ? 0.22 : 0.82;
+    roadMat.metalness = isWet ? 0.46 : 0.06;
+    roadMat.color.setHex(isWet ? 0xaab4c0 : 0xffffff);
+    shoulderMat.color.setHex(isWet ? 0x262624 : 0x3b3934);
+    shoulderMat.roughness = isWet ? 0.55 : 0.95;
+}

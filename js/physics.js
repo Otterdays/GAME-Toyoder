@@ -40,6 +40,16 @@ let reverseHoldTimer = 0;
 let lastGearIndex = 0;
 let driftHoldTimer = 0;
 let driftDir = 0;
+let wetRoad = false;
+
+/** Toggle wet asphalt physics (reduced brake bite, wider/longer momentum drifts). */
+export function setWetRoad(active) {
+    wetRoad = Boolean(active);
+}
+
+export function isWetRoad() {
+    return wetRoad;
+}
 
 // 2012 RAV4 V6 5-speed automatic ratios
 const GEARS = [
@@ -116,16 +126,18 @@ export function stepPhysics(input, dt) {
     // 2. Throttle, Progressive Braking & Reverse Gating
     isBrakingState = false;
     if (brake > 0.05 && carSpeed > 0.01) {
-        // Braking from forward motion
+        // Braking from forward motion (reduced bite on wet asphalt)
         isBrakingState = true;
         reverseHoldTimer = 0;
-        carSpeed = Math.max(0, carSpeed - BRAKE_FORCE * brake * dt60);
+        const brakeGrip = wetRoad ? 0.72 : 1.0;
+        carSpeed = Math.max(0, carSpeed - BRAKE_FORCE * brakeGrip * brake * dt60);
     } else if (throttle > 0.05) {
         reverseHoldTimer = 0;
         if (carSpeed < -0.01) {
             // Braking out of reverse
             isBrakingState = true;
-            carSpeed = Math.min(0, carSpeed + BRAKE_FORCE * throttle * dt60);
+            const brakeGrip = wetRoad ? 0.72 : 1.0;
+            carSpeed = Math.min(0, carSpeed + BRAKE_FORCE * brakeGrip * throttle * dt60);
         } else {
             // V6 torque curve: punchy launch, tapers smoothly near top speed
             const speedRatio = Math.min(1, carSpeed / activeMaxSpeed);
@@ -173,12 +185,12 @@ export function stepPhysics(input, dt) {
             driftDir = Math.sign(steerInput);
         }
         driftActive = true;
-        driftHoldTimer = 0.28; // Grace window to let player counter-steer & modulate
+        driftHoldTimer = wetRoad ? 0.44 : 0.28; // Longer slide window in rain
     } else if (driftActive) {
         // Stay in drift while maintaining slip angle and speed
         const holdingSlide = canDrift && (Math.abs(slideAngle) > 0.14 || Math.abs(steerInput) > 0.25);
         if (holdingSlide && driftHoldTimer > 0) {
-            driftHoldTimer -= dt * (handbrake ? 0.2 : 1.0);
+            driftHoldTimer -= dt * (handbrake ? 0.2 : (wetRoad ? 0.7 : 1.0));
         } else {
             driftActive = false;
             driftHoldTimer = 0;
@@ -191,15 +203,18 @@ export function stepPhysics(input, dt) {
     }
 
     if (driftActive) {
-        // Allow player to widen or tighten the drift angle smoothly
-        const targetSlide = (driftDir * 0.42) + (steerInput * 0.28);
-        const clampedSlide = THREE.MathUtils.clamp(targetSlide, -0.72, 0.72);
-        slideAngle = THREE.MathUtils.lerp(slideAngle, clampedSlide, Math.min(1, dt * 5.2));
-        // Gentle handbrake speed scrub (less punishing than before)
-        const driftDrag = handbrake ? 0.006 : 0.0025;
+        // Allow player to widen or tighten the drift angle smoothly (wider on wet road)
+        const wetSlip = wetRoad ? 1.18 : 1.0;
+        const targetSlide = ((driftDir * 0.42) + (steerInput * 0.28)) * wetSlip;
+        const clampedSlide = THREE.MathUtils.clamp(targetSlide, -0.82, 0.82);
+        const slipLerp = wetRoad ? 4.4 : 5.2;
+        slideAngle = THREE.MathUtils.lerp(slideAngle, clampedSlide, Math.min(1, dt * slipLerp));
+        // Gentle handbrake speed scrub (even lower drag while hydroplaning)
+        const driftDrag = handbrake ? (wetRoad ? 0.0042 : 0.006) : 0.0025;
         carSpeed *= Math.pow(1 - driftDrag, dt60);
     } else {
-        slideAngle = THREE.MathUtils.lerp(slideAngle, 0, Math.min(1, dt * 6.5));
+        const settleRate = wetRoad ? 4.6 : 6.5;
+        slideAngle = THREE.MathUtils.lerp(slideAngle, 0, Math.min(1, dt * settleRate));
         if (Math.abs(slideAngle) < 0.004) slideAngle = 0;
     }
 

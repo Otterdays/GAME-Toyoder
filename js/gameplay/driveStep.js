@@ -10,12 +10,12 @@ import { updateLightingAnchor, getCurrentTimeKey } from '../engine.js';
 import {
     taillightMat, spinWheels, steerFrontWheels, updateSteeringWheel, updateCabinGauges
 } from '../car.js';
-import { addSkidmarkSegment, spawnSmoke } from '../particles.js';
+import { addSkidmarkSegment, spawnSmoke, spawnWaterSpray } from '../particles.js';
 import {
     updateEngineSound, setScreech, playCollisionSound, playNearMissSound
 } from '../audio.js';
 import {
-    stepPhysics, applyImpact, addBoostEnergy,
+    stepPhysics, applyImpact, addBoostEnergy, isWetRoad,
     carSpeed, carAngle, driftActive, driftScore, driftMultiplier,
     currentRpm, currentGear, lateralG, boostEnergy, boostActive,
     isBrakingState, slideAngle, gearShiftPulse, addDriftPoints
@@ -37,11 +37,13 @@ const curRL = new THREE.Vector3();
 const curRR = new THREE.Vector3();
 let bodyPitch = 0;
 let lastSpeed = 0;
+let sprayTimer = 0;
 
 /** Clear visual carry-over (pitch, skid trail anchors) after a spawn/reset. */
 export function resetDriveState(car) {
     bodyPitch = 0;
     lastSpeed = 0;
+    sprayTimer = 0;
     car.carGroup.updateMatrixWorld(true);
     lastWheelRL.copy(car.wheelRL.position).applyMatrix4(car.carGroup.matrixWorld);
     lastWheelRR.copy(car.wheelRR.position).applyMatrix4(car.carGroup.matrixWorld);
@@ -83,6 +85,16 @@ function updateSkids(car, dt) {
     } else {
         setScreech(false);
     }
+    if (isWetRoad() && Math.abs(carSpeed) > 0.14) {
+        sprayTimer += dt;
+        const sprayGap = Math.max(0.035, 0.095 - Math.abs(carSpeed) * 0.1);
+        if (sprayTimer >= sprayGap) {
+            sprayTimer = 0;
+            const ratio = Math.min(1, Math.abs(carSpeed) / 0.55);
+            spawnWaterSpray(curRL, ratio);
+            spawnWaterSpray(curRR, ratio);
+        }
+    }
     lastWheelRL.copy(curRL);
     lastWheelRR.copy(curRR);
     return isSliding;
@@ -98,7 +110,9 @@ function resolveImpacts(carPos, dt) {
     const {
         hasCollided, nearMissTriggered, barrierScraped, barrierAngleNudge, onShoulder
     } = checkCollisions(carPos, carSpeed, carAngle);
-    const { hitTraffic, trafficNearMiss, pushAngle } = updateTraffic(carPos, carSpeed, dt);
+    const { hitTraffic, trafficNearMiss, pushAngle } = updateTraffic(
+        carPos, carSpeed, dt, getCurrentTimeKey() === 'NIGHT'
+    );
 
     if (barrierScraped) {
         applyImpact(0.92, barrierAngleNudge);

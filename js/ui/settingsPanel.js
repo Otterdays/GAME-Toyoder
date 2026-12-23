@@ -7,13 +7,16 @@
 
 import {
     getSettings, updateSettings, resetSettings, subscribeSettings,
-    VIEW_DISTANCES, SCENERY_LEVELS
+    VIEW_DISTANCES, SCENERY_LEVELS, WEATHER_MODES
 } from '../settings.js';
 import {
-    setViewDistance, setFogScale, setShadowsEnabled, setRenderScale,
+    setViewDistance, setFogScale, setShadowsEnabled, setRenderScale, setWeatherRain,
     TIME_MODES, getCurrentTimeKey
 } from '../engine.js';
-import { setWorldDetail, setBackdropReach } from '../environment.js';
+import { setWorldDetail, setBackdropReach, setRoadWetness } from '../environment.js';
+import { setWetRoad } from '../physics.js';
+import { setRainActive } from '../vfx/rain.js';
+import { setRainAmbience } from '../audio.js';
 import { applyTimeOfDay, onTimeOfDayChange, TIME_ORDER } from '../ui.js';
 
 const CHUNK_SIZE = 120;
@@ -52,6 +55,17 @@ function applyToSystems(s) {
     setWorldDetail(vd.chunksAhead, SCENERY_LEVELS[s.scenery].density);
     // Ranges reach past the streamed terrain but stay inside the far plane
     setBackdropReach(Math.min(vd.chunksAhead * CHUNK_SIZE + 400, vd.cameraFar * 0.85));
+    const isRain = s.weather === 'rain';
+    setRainActive(isRain);
+    setWetRoad(isRain);
+    setRoadWetness(isRain);
+    setWeatherRain(isRain);
+    if (!isRain) setRainAmbience(false);
+    const weatherBtn = $('weatherBtn');
+    if (weatherBtn) {
+        weatherBtn.textContent = isRain ? '🌧️ Weather: Rain' : '☀️ Weather: Dry';
+        weatherBtn.setAttribute('aria-pressed', String(isRain));
+    }
     fpsVisible = s.showFps;
     $('fpsMeter').style.display = s.showFps ? 'block' : 'none';
 }
@@ -59,6 +73,7 @@ function applyToSystems(s) {
 function syncControls(s) {
     syncSegmented('setViewDistance', s.viewDistance);
     syncSegmented('setScenery', s.scenery);
+    syncSegmented('setWeather', s.weather);
     $('setFog').value = s.fog;
     $('setFogOut').textContent = `${s.fog}%`;
     $('setRenderScale').value = s.renderScale;
@@ -74,6 +89,9 @@ function wireInputs() {
     buildSegmented('setScenery',
         Object.entries(SCENERY_LEVELS).map(([k, v]) => [k, v.label]),
         (k) => updateSettings({ scenery: k }));
+    buildSegmented('setWeather',
+        Object.entries(WEATHER_MODES).map(([k, v]) => [k, v.label]),
+        (k) => updateSettings({ weather: k }));
     buildSegmented('setTime',
         TIME_ORDER.map((k) => [k, TIME_LABELS[k] || TIME_MODES[k].name]),
         (k) => applyTimeOfDay(k));
